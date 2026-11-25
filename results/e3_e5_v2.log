@@ -1,0 +1,45 @@
+{
+ "A2_unregistered": 1.0,
+ "A2_nurse_wrong_role": 1.0,
+ "A2_analyst_icu": 1.0,
+ "control_doctor_ok": 1.0,
+ "A4_replayed_grant": 1.0,
+ "A4_stolen_grant": 1.0,
+ "KRS_single_share_useless": 1.0,
+ "KRS_one_node_offline_served": 1.0,
+ "KRS_two_nodes_offline_refused": 1.0,
+ "A1_ciphertext_bitflip": 1.0,
+ "A1_metadata_edit": 1.0,
+ "A1_open_data_edit": 1.0,
+ "A1_index_substitution": 1.0,
+ "A1_forged_ipfs_object": 1.0,
+ "A3_icu_as_low_none": 1.0,
+ "A3_icu_high_with_mask": 1.0,
+ "A3_meter_as_low_ascon": 1.0,
+ "A3_duplicate_id": 1.0,
+ "A3_unknown_device": 1.0,
+ "A3_non_gateway_reverted": 1.0,
+ "nonconformance": {
+  "A3_plaintext_under_AES_claim": {
+   "detected": 1.0,
+   "flagged": 1.0,
+   "denied_after": 1.0
+  },
+  "A3_header_mismatch": {
+   "detected": 1.0,
+   "flagged": 1.0,
+   "denied_after": 1.0
+  },
+  "A3_wrong_cipher_under_claim": {
+   "detected": 1.0,
+   "flagged": 1.0,
+   "denied_after": 1.0
+  },
+  "A3_wrong_key_deposited": {
+   "detected": 1.0,
+   "flagged": 1.0,
+   "denied_after": 1.0
+  }
+ }
+}
+{'deploy_AdaptiveTrust': 1315511, 'admin_setEdgeNode': 46378, 'admin_setKrsNode': 46398, 'admin_setKrsThreshold': 45843, 'admin_setMinClass': 31176, 'admin_setAllowedModes': 50767, 'admin_setRoleCanRead': 46726, 'admin_registerDevice': 68973, 'admin_registerUser': 46412, 'logDecision_accepted': 131712, 'logDecision_rejected': 30479, 'requestAccess_granted': 42866, 'requestAccess_denied': 25965, 'reportTamper': 28644, 'reportNonConformance': 28318, 'voteNonConformance_first': 75786, 'voteNonConformance_flagging': 63166, 'deploy_BareAnchor': 275500, 'deploy_AnchorACL': 456967, 'deploy_NaiveTrust': 676465, 'baseline_bare_anchor': 93542, 'baseline_acl_anchor': 116264, 'baseline_acl_requestAccess': 38221, 'baseline_naive_two_tx': 191662}

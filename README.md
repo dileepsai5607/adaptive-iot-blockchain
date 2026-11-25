@@ -11,6 +11,7 @@ contracts/AdaptiveTrust.sol   validate+anchor, access grants, tamper reports, KR
 contracts/BareAnchor.sol      baseline: digest + reference only (gas comparison)
 contracts/AnchorACL.sol       baseline: anchor + role-based access list (gas comparison)
 contracts/NaiveTrust.sol      baseline: string-typed two-transaction design (gas comparison)
+contracts/BatchTrust.sol      Merkle-batched variant: same per-record policy check, one root per batch
 src/edge.py                   sensitivity / resource scores, decision engine (Alg. 1), workload generator
 src/crypto_modes.py           the five modes; hybrid X25519/ML-KEM-768 key wrap (HKDF-SHA256)
 src/threshold.py              Shamir sharing over GF(2^521-1); threshold Paillier (Shoup / Damgard-Jurik)
@@ -53,6 +54,8 @@ gcc -O3 -march=native -fPIC -shared -I$D $D/aead.c $D/permutations.c -o lib/liba
 tools/dl_solc/solc --optimize --optimize-runs 200 --combined-json abi,bin,hashes \
     contracts/AdaptiveTrust.sol contracts/BareAnchor.sol contracts/AnchorACL.sol contracts/NaiveTrust.sol \
     -o build --overwrite
+tools/dl_solc/solc --optimize --optimize-runs 200 --via-ir --combined-json abi,bin,hashes \
+    contracts/BatchTrust.sol -o build/batch --overwrite
 ```
 
 ## Run the experiments
@@ -70,6 +73,9 @@ Each benchmark starts and stops its own chain and IPFS daemon; run them one at a
 | `bash bench/run_besu.sh` | the same on a 4-validator Besu QBFT network (10 rec/s) | `results/reps/e2_e4_besu_r*.json` |
 | `REPS=3 python3 bench/bench_dynamic.py` | adaptation under a wearable burst, single-core gateway | `results/e8_dynamic.json` |
 | `python3 bench/bench_sensitivity.py` | weights, thresholds, R_min, L_PHE | `results/e7_sensitivity.json` |
+| `python3 bench/bench_writecheck.py` | keyless write-time conformance check: false positives on 2,000 honest records, five misdeclaration attacks (write vs read detection) | `results/e9_writecheck.json` |
+| `python3 bench/bench_batch.py` | gas of Merkle-batched anchoring (16-1024 records per batch) and of proof-based reads | `results/e10_batch.json` |
+| `python3 bench/bench_krsfault.py` | a key-release node returning wrong shares: read still served, node identified, no false quarantine | `results/e11_krsfault.json` |
 | `python3 bench/aggregate_v2.py && python3 bench/make_figures_v2.py` | mean ± sd across runs; figures | `results/summary_v2.json`, `figures/` |
 
 `bench/run_all_v2.sh` runs security/gas, policy and the three Reth repetitions in sequence with cleanup in between.
@@ -92,3 +98,5 @@ Each benchmark starts and stops its own chain and IPFS daemon; run them one at a
 | Table 5 (adaptive vs uniform) | `results/e6_policy_v2.json` |
 | Fig. 3 (load burst) | `results/e8_dynamic.json` |
 | Parameter sensitivity | `results/e7_sensitivity.json` |
+| Write-time conformance, malicious KRS node | `results/e9_writecheck.json`, `results/e11_krsfault.json` |
+| Merkle-batched gas, fleet projection | `results/e10_batch.json` |

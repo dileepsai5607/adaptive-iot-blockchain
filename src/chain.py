@@ -25,6 +25,9 @@ def _word(b: bytes) -> bytes:
 
 
 def enc_arg(typ: str, val):
+    if typ.endswith("[]"):
+        words = b"".join(enc_arg(typ[:-2], v)[0] for v in val)
+        return None, len(val).to_bytes(32, "big") + words
     if typ == "bytes32":
         assert isinstance(val, (bytes, bytearray)) and len(val) == 32
         return bytes(val), None

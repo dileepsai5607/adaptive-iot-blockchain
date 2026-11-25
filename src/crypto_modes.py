@@ -130,11 +130,19 @@ def fp_decode(m: int) -> float:
 
 
 # ------------------------- Key wrapping -----------------------------------
-# Hybrid KEM: X25519 (RFC 7748) + ML-KEM-768 (FIPS 203). The wrapping key is derived with
-# HKDF-SHA256 over both shared secrets, so it stays secret if either primitive holds.
+# Hybrid KEM: X25519 (RFC 7748) + ML-KEM-768 (FIPS 203), combined X-Wing style:
+#   K = HKDF-SHA256(salt = LABEL,
+#                   ikm  = ss_mlkem || ss_x25519,
+#                   info = SHA256(ct_x25519 || pk_x25519 || ct_mlkem) || context)
+# ct_x25519 is the sender's ephemeral public key. Binding both ciphertexts and the recipient's
+# X25519 key into the derivation keeps K indistinguishable from random if either KEM is secure
+# (concatenation combiner with ciphertext binding). LABEL separates this use from any other HKDF
+# use of the same secrets; context = dataID || share index binds the wrap to one record and share.
+# The share itself is then encrypted with AES-256-GCM under K, with context as associated data.
 from cryptography.hazmat.primitives.asymmetric import mlkem  # noqa: E402
 
-_INFO = b"adaptive-iot-wrap|"
+LABEL = b"AdaptiveTrust/hybrid-wrap/v1"
+_INFO_CLASSIC = b"AdaptiveTrust/x25519-wrap/v1|"
 
 
 class UserKeys:
@@ -149,8 +157,17 @@ def x25519_keypair():
     return sk, sk.public_key()
 
 
-def _kek(ss: bytes, context: bytes) -> bytes:
-    return HKDF(hashes.SHA256(), 32, salt=None, info=_INFO + context).derive(ss)
+def _raw(pk) -> bytes:
+    return pk.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+
+def hybrid_kek(ss_k: bytes, ss_x: bytes, ct_x: bytes, pk_x: bytes, ct_k: bytes, context: bytes) -> bytes:
+    transcript = hashlib.sha256(ct_x + pk_x + ct_k).digest()
+    return HKDF(hashes.SHA256(), 32, salt=LABEL, info=transcript + context).derive(ss_k + ss_x)
+
+
+def _classic_kek(ss: bytes, ct_x: bytes, pk_x: bytes, context: bytes) -> bytes:
+    return HKDF(hashes.SHA256(), 32, salt=None, info=_INFO_CLASSIC + ct_x + pk_x + context).derive(ss)
 
 
 def wrap_key(recipient_pub, dek: bytes, context: bytes) -> bytes:
@@ -158,24 +175,29 @@ def wrap_key(recipient_pub, dek: bytes, context: bytes) -> bytes:
     hybrid = isinstance(recipient_pub, tuple)
     x_pub = recipient_pub[0] if hybrid else recipient_pub
     eph = X25519PrivateKey.generate()
-    ss = eph.exchange(x_pub)
-    eph_raw = eph.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    kem_ct = b""
+    ss_x = eph.exchange(x_pub)
+    ct_x, pk_x = _raw(eph.public_key()), _raw(x_pub)
     if hybrid:
-        ss_k, kem_ct = recipient_pub[1].encapsulate()
-        ss = ss + ss_k
+        ss_k, ct_k = recipient_pub[1].encapsulate()
+        kek = hybrid_kek(ss_k, ss_x, ct_x, pk_x, ct_k, context)
+    else:
+        ct_k, kek = b"", _classic_kek(ss_x, ct_x, pk_x, context)
     nonce = os.urandom(12)
-    return eph_raw + kem_ct + nonce + AESGCM(_kek(ss, context)).encrypt(nonce, dek, context)
+    return ct_x + ct_k + nonce + AESGCM(kek).encrypt(nonce, dek, context)
 
 
 def unwrap_key(recipient, blob: bytes, context: bytes) -> bytes:
     """recipient: X25519PrivateKey (classical) or UserKeys (hybrid)."""
     hybrid = isinstance(recipient, UserKeys)
     x_sk = recipient.x_sk if hybrid else recipient
-    eph = X25519PublicKey.from_public_bytes(blob[:32])
-    ss, off = x_sk.exchange(eph), 32
+    ct_x = blob[:32]
+    ss_x, off = x_sk.exchange(X25519PublicKey.from_public_bytes(ct_x)), 32
+    pk_x = _raw(x_sk.public_key())
     if hybrid:
-        ss += recipient.k_sk.decapsulate(blob[32:32 + 1088])
+        ct_k = blob[32:32 + 1088]
+        kek = hybrid_kek(recipient.k_sk.decapsulate(ct_k), ss_x, ct_x, pk_x, ct_k, context)
         off += 1088
+    else:
+        kek = _classic_kek(ss_x, ct_x, pk_x, context)
     nonce, ct = blob[off:off + 12], blob[off + 12:]
-    return AESGCM(_kek(ss, context)).decrypt(nonce, ct, context)
+    return AESGCM(kek).decrypt(nonce, ct, context)

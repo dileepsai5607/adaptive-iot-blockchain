@@ -2,6 +2,7 @@
 and the retrieval client with blockchain-backed access control, integrity verification
 and conformance checking (Algorithm 1 and Section V)."""
 import base64
+import hmac
 import hashlib
 import json
 import os
@@ -24,7 +25,7 @@ ROLE_READ = {
     "Operator": ["industrial_plc", "cctv_frame", "traffic_counter", "env_sensor"],
 }
 # Non-conformance reason codes
-NC_HEADER, NC_AEAD, NC_KEY = 1, 2, 3
+NC_HEADER, NC_AEAD, NC_KEY, NC_FORMAT = 1, 2, 3, 4
 
 
 def b32(s: str) -> bytes:
@@ -164,10 +165,51 @@ class KRSNode:
         out = {"idx": self.idx}
         if data_id in self.vault:
             x, y = self._share(data_id)
+            if getattr(self, "corrupt", False):        # fault injection: a malicious node lies
+                y = (y + 1 + int.from_bytes(os.urandom(8), "big")) % th.P521
             out["share"] = (x, cm.wrap_key(user_pub, y.to_bytes(66, "big"), data_id + bytes([x])))
         if phe_values:
             out["phe"] = {k: self.phe_partial(self.idx, int(v, 16)) for k, v in phe_values.items()}
         return out
+
+    def write_check(self, data_id, vote=True):
+        """Keyless conformance check run by each node as soon as a record is anchored.
+        Without the key a node can still confirm that the stored object is the anchored one,
+        that its header declares the anchored class and mode, that it carries a key commitment,
+        that its framing matches the declared mode, and that its body is not plaintext.
+        Each node runs the same deterministic check on the anchored object, so a failure is
+        independently verifiable and the node votes directly. Returns None if conformant,
+        else the reason code."""
+        rec = self.dep.record(data_id)
+        try:
+            ref, blob = self.storage(data_id)
+        except Exception:
+            return self._wc_vote(data_id, NC_FORMAT, vote)          # anchored object missing
+        if sha256(ref.encode()) != rec["ref"] or sha256(blob, ref.encode()) != rec["H"]:
+            return self._wc_vote(data_id, NC_FORMAT, vote)          # stored object is not the anchored one
+        try:
+            env = json.loads(blob)
+            h = env["h"]
+            ct = base64.b64decode(env["ct"])
+            nonce = bytes.fromhex(env["n"])
+        except Exception:
+            return self._wc_vote(data_id, NC_FORMAT, vote)
+        if h.get("id") != data_id.hex() or h.get("cls") != rec["C"] or h.get("mode") != rec["E"]:
+            return self._wc_vote(data_id, NC_HEADER, vote)
+        E = rec["E"]
+        if E == cm.NONE:
+            return None
+        ok = isinstance(h.get("kc"), str) and len(h["kc"]) == 64
+        ok &= len(nonce) == (16 if E == cm.ASCON else 12) and len(ct) >= 16 + 2
+        ok &= not looks_plaintext(ct)
+        if E == cm.AES_PHE:
+            ok &= bool(env.get("phe")) and all(0 < int(v, 16) < self.phe_n2 for v in env["phe"].values())
+        return None if ok else self._wc_vote(data_id, NC_FORMAT, vote)
+
+    def _wc_vote(self, data_id, reason, vote):
+        if vote:
+            self.dep.c.tx(self.acct, "voteNonConformance", data_id, reason)
+        return reason
 
     def verify_evidence(self, data_id, dek, reason):
         """Check a reader's non-conformance evidence: the anchored envelope's committed key
@@ -193,6 +235,17 @@ class KRSNode:
         return int(rc["status"], 16) == 1
 
 
+def looks_plaintext(ct: bytes, sample=256) -> bool:
+    """AEAD ciphertext is indistinguishable from random bytes, of which about 37% are printable
+    ASCII. Our plaintext bodies start with canonical JSON. Flag a body whose first `sample` bytes
+    are at least 85% printable (8+ standard deviations above random for 64+ bytes)."""
+    head = ct[:sample]
+    if len(head) < 16:
+        return False
+    printable = sum(32 <= b < 127 or b in (9, 10, 13) for b in head)
+    return printable / len(head) >= 0.85
+
+
 def _open_body(env, mode, dek):
     aad = canon(env["h"])
     ct = base64.b64decode(env["ct"])
@@ -212,6 +265,12 @@ class KeyReleaseService:
         self.tp = th.ThresholdPaillier(phe_pub, p, q, self.n, self.t)
         self.nodes = [KRSNode(i + 1, dep.krs_accounts[i % len(dep.krs_accounts)], dep, self.tp.partial, storage)
                       for i in range(self.n)]
+        for nd in self.nodes:
+            nd.phe_n2 = phe_pub.n * phe_pub.n
+
+    def write_check(self, data_id, vote=True):
+        """Every node checks the newly anchored record; returns the reasons found."""
+        return [nd.write_check(data_id, vote) for nd in self.nodes if nd.online]
 
     def deposit(self, data_id, dek):
         for node, share in zip(self.nodes, th.shamir_split(dek, self.n, self.t)):
@@ -259,7 +318,8 @@ class Gateway:
                  ipfs_threshold=4096, all_ipfs=False, load_fn=None, power=1.0):
         self.dep, self.acct, self.krs = dep, account, krs
         self.phe_pub = phe_pub
-        self.mask_key = os.urandom(32)
+        self.mask_master = os.urandom(32)
+        self.mask_epoch_s = 86400          # masking key rotates daily: tokens link only within one epoch
         self.sql, self.ipfs = sql, ipfs
         self.ipfs_threshold = ipfs_threshold
         self.all_ipfs = all_ipfs
@@ -283,7 +343,7 @@ class Gateway:
 
     # ---- Protection
     def protect(self, r: edge.Record, C: int, E: int, header_override=None, encrypt_as=None,
-                store_plaintext=False):
+                store_plaintext=False, disguise=False):
         """header_override / encrypt_as / store_plaintext are used only by the
         non-conformance experiments to emulate a misbehaving gateway."""
         prof = edge.PROFILES[r.dtype]
@@ -291,10 +351,13 @@ class Gateway:
         payload = dict(r.payload)
         masked, phe = {}, {}
         if E == cm.AES_MASK:
+            epoch = int(r.ts // self.mask_epoch_s)
+            mask_key = hmac.new(self.mask_master, b"mask-epoch|%d" % epoch, hashlib.sha256).digest()
+            header["ep"] = epoch
             for f in prof["ids"]:
                 if f in payload:
-                    masked[f] = cm.mask_token(self.mask_key, str(payload.pop(f)))
-            header["dev"] = cm.mask_token(self.mask_key, r.dev_id)
+                    masked[f] = cm.mask_token(mask_key, str(payload.pop(f)))
+            header["dev"] = cm.mask_token(mask_key, r.dev_id)
         elif E == cm.NONE:
             header["dev"] = r.dev_id
         if E == cm.AES_PHE:
@@ -318,6 +381,8 @@ class Gateway:
         else:
             nonce = os.urandom(12)
             ct = cm.aes_encrypt(dek, nonce, aad, body)
+        if disguise:
+            nonce = nonce[:12]     # mimic the AES-GCM framing so keyless checks cannot tell
         env = {"h": header, "n": nonce.hex(), "phe": phe, "ct": base64.b64encode(ct).decode()}
         return canon(env), dek
 
@@ -376,9 +441,28 @@ class Client:
     def fetch(self, ref):
         return self.gw.fetch(ref)
 
+    def _recover_with_extra_share(self, data_id, parts, tx_hash, kc):
+        have = {p["idx"] for p in parts}
+        extra = [nd.release(data_id, self.acct, self.pub, tx_hash) for nd in self.krs.nodes if nd.idx not in have]
+        allp = parts + [e for e in extra if e is not None and "share" in e]
+        shares = {p["idx"]: (p["share"][0], int.from_bytes(self._unwrap(p["share"][1], data_id + bytes([p["share"][0]])),
+                                                            "big")) for p in allp}
+        idx = sorted(shares)
+        for i in range(len(idx)):
+            for j in range(i + 1, len(idx)):
+                try:
+                    dek = th.shamir_combine([shares[idx[i]], shares[idx[j]]], 32)
+                except OverflowError:
+                    continue
+                if key_commit(data_id, dek) == kc:
+                    faulty = [k for k in idx if k not in (idx[i], idx[j])]
+                    return dek, faulty
+        return None
+
     def retrieve(self, data_id: bytes, report=True):
         """Authorized retrieval. Returns (status, plaintext_or_None, timings, gas)."""
         tm = Timer()
+        self.last_faulty = []
         rc = tm.run("access_request", self.dep.c.tx, self.acct, "requestAccess", data_id)
         gas = int(rc["gasUsed"], 16)
         if not any(lg["topics"][0] == self.dep.topics["AccessGranted"] for lg in rc["logs"]):
@@ -420,9 +504,17 @@ class Client:
                 shares = [(p["share"][0], int.from_bytes(self._unwrap(p["share"][1], data_id + bytes([p["share"][0]])),
                                                           "big")) for p in parts]
                 return th.shamir_combine(shares, 32)
-            dek = tm.run("key_combine", combine)
+            try:
+                dek = tm.run("key_combine", combine)
+            except OverflowError:                       # a wrong share yields an out-of-range secret
+                dek = b""
             if h.get("kc") != key_commit(data_id, dek):
-                return nonconformant(NC_KEY)
+                # A faulty KRS node may have returned a wrong share: ask the remaining node(s) and
+                # try every pair; a pair that matches kc identifies the faulty node.
+                fixed = self._recover_with_extra_share(data_id, parts, rc["transactionHash"], h.get("kc"))
+                if fixed is None:
+                    return nonconformant(NC_KEY)
+                dek, self.last_faulty = fixed
         if h.get("mode") != mode or h.get("cls") != rec["C"] or h.get("id") != data_id.hex():
             return nonconformant(NC_HEADER, dek)
 

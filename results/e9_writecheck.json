@@ -1,0 +1,55 @@
+{
+ "honest": {
+  "n": 2000,
+  "false_positives": 0,
+  "modes": {
+   "None": 524,
+   "AES-GCM": 415,
+   "ASCON-128": 304,
+   "AES+Mask": 557,
+   "AES+PHE": 200
+  },
+  "check_ms_per_node": {
+   "mean": 0.982177697166217,
+   "median": 0.8530919999998332,
+   "p95": 1.9957196666571992
+  }
+ },
+ "attacks": {
+  "plaintext_under_AES_claim": {
+   "detected_at_write": 1.0,
+   "flagged_at_write": 1.0,
+   "detected_at_read_of_rest": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "header_mismatch": {
+   "detected_at_write": 1.0,
+   "flagged_at_write": 1.0,
+   "detected_at_read_of_rest": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "wrong_cipher_under_claim": {
+   "detected_at_write": 1.0,
+   "flagged_at_write": 1.0,
+   "detected_at_read_of_rest": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "wrong_cipher_disguised_framing": {
+   "detected_at_write": 0.0,
+   "flagged_at_write": 0.0,
+   "detected_at_read_of_rest": 1.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "wrong_key_deposited": {
+   "detected_at_write": 0.0,
+   "flagged_at_write": 0.0,
+   "detected_at_read_of_rest": 1.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  }
+ }
+}
