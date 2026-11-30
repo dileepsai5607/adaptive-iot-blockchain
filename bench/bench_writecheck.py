@@ -73,6 +73,22 @@ def main():
                      "flagged_total": flagged_total / TRIALS, "denied_after": denied / TRIALS}
         print(name, att[name])
     out["attacks"] = att
+
+    # (3) a read requested before the nodes have processed the anchor: each node runs its check
+    # before releasing a share, so no key is released and the record is quarantined.
+    early = {}
+    for name, kw in (("plaintext_under_AES_claim", dict(store_plaintext=True)),
+                     ("header_mismatch", dict(header_override={"cls": 0, "mode": cm.ASCON})),
+                     ("wrong_cipher_under_claim", dict(encrypt_as=cm.ASCON))):
+        refused = flagged = 0
+        for r in [pool.pop() for _ in range(TRIALS)]:
+            assert gw.ingest(r, **kw)["accepted"]
+            st_ = doctor.retrieve(r.data_id, report=False)[0]        # immediately, no prior check
+            refused += st_ in ("KEY_REFUSED", "NONCONFORMANT")
+            flagged += dep.record(r.data_id)["status"] == 1
+        early[name] = {"no_key_released": refused / TRIALS, "quarantined": flagged / TRIALS}
+        print("early read", name, early[name])
+    out["read_before_check"] = early
     with open(os.path.join(OUT, "e9_writecheck.json"), "w") as f:
         json.dump(out, f, indent=1)
 

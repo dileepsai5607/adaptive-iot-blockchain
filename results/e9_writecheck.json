@@ -4,15 +4,15 @@
   "false_positives": 0,
   "modes": {
    "None": 524,
-   "AES-GCM": 415,
+   "AES-GCM": 414,
    "ASCON-128": 304,
    "AES+Mask": 557,
-   "AES+PHE": 200
+   "AES+PHE": 201
   },
   "check_ms_per_node": {
-   "mean": 0.982177697166217,
-   "median": 0.8530919999998332,
-   "p95": 1.9957196666571992
+   "mean": 0.8516721500000605,
+   "median": 0.7572110000045502,
+   "p95": 1.7363580000022694
   }
  },
  "attacks": {
@@ -50,6 +50,20 @@
    "detected_at_read_of_rest": 1.0,
    "flagged_total": 1.0,
    "denied_after": 1.0
+  }
+ },
+ "read_before_check": {
+  "plaintext_under_AES_claim": {
+   "no_key_released": 1.0,
+   "quarantined": 1.0
+  },
+  "header_mismatch": {
+   "no_key_released": 1.0,
+   "quarantined": 1.0
+  },
+  "wrong_cipher_under_claim": {
+   "no_key_released": 1.0,
+   "quarantined": 1.0
   }
  }
 }

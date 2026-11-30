@@ -133,6 +133,8 @@ class KRSNode:
         self.online = True
         self.phe_partial = phe_share_fn
         self.storage = storage   # read access to off-chain storage, for evidence checks
+        self.checked = {}        # data_id -> None (passed) or reason code of the write-time check
+        self.colluding = False   # test hook: a node colluding with a gateway never votes
 
     def deposit(self, data_id, share):
         x, y = share
@@ -161,6 +163,12 @@ class KRSNode:
         req = self._check_grant(data_id, user, tx_hash)
         if req is None or req in self.used:
             return None
+        # A node releases nothing for a record that fails its own keyless check; if the check has
+        # not run yet (the request arrived before the node processed the anchor), run it now.
+        if self.checked.get(data_id, "unchecked") == "unchecked":
+            self.write_check(data_id)
+        if self.checked[data_id] is not None:
+            return None
         self.used.add(req)
         out = {"idx": self.idx}
         if data_id in self.vault:
@@ -173,6 +181,11 @@ class KRSNode:
         return out
 
     def write_check(self, data_id, vote=True):
+        res = self._write_check(data_id, vote)
+        self.checked[data_id] = res
+        return res
+
+    def _write_check(self, data_id, vote=True):
         """Keyless conformance check run by each node as soon as a record is anchored.
         Without the key a node can still confirm that the stored object is the anchored one,
         that its header declares the anchored class and mode, that it carries a key commitment,
@@ -198,18 +211,46 @@ class KRSNode:
             return self._wc_vote(data_id, NC_HEADER, vote)
         E = rec["E"]
         if E == cm.NONE:
+            self.checked[data_id] = None
             return None
         ok = isinstance(h.get("kc"), str) and len(h["kc"]) == 64
         ok &= len(nonce) == (16 if E == cm.ASCON else 12) and len(ct) >= 16 + 2
         ok &= not looks_plaintext(ct)
         if E == cm.AES_PHE:
             ok &= bool(env.get("phe")) and all(0 < int(v, 16) < self.phe_n2 for v in env["phe"].values())
-        return None if ok else self._wc_vote(data_id, NC_FORMAT, vote)
+        res = None if ok else self._wc_vote(data_id, NC_FORMAT, vote)
+        self.checked[data_id] = res
+        return res
 
     def _wc_vote(self, data_id, reason, vote):
-        if vote:
+        if vote and not self.colluding:
             self.dep.c.tx(self.acct, "voteNonConformance", data_id, reason)
         return reason
+
+    def verify_key_evidence(self, data_id, shares):
+        """Evidence that the gateway deposited a key other than the one it committed to: the shares
+        released for one grant. The node confirms that its own share is among them, that all shares
+        lie on one line (so no node lied), and that the secret they define does not match kc in the
+        anchored envelope. With two honest nodes the line is fixed by honest shares, so a faulty node
+        cannot frame a gateway. Votes on-chain if the evidence holds."""
+        if self.colluding or data_id not in self.vault:
+            return False
+        if shares.get(self.idx) != self._share(data_id):
+            return False
+        pts = sorted(shares.values())
+        if len(pts) < 2:
+            return False
+        secret = th.shamir_combine(pts[:2], 32)
+        if any(th.shamir_combine([pts[0], p], 32) != secret for p in pts[2:]):
+            return False                      # inconsistent shares: a node lied, not the gateway
+        rec = self.dep.record(data_id)
+        ref, blob = self.storage(data_id)
+        if sha256(ref.encode()) != rec["ref"] or sha256(blob, ref.encode()) != rec["H"]:
+            return False
+        if json.loads(blob)["h"].get("kc") == key_commit(data_id, secret):
+            return False                      # deposited key matches the commitment: no evidence
+        rc = self.dep.c.tx(self.acct, "voteNonConformance", data_id, NC_KEY)
+        return int(rc["status"], 16) == 1
 
     def verify_evidence(self, data_id, dek, reason):
         """Check a reader's non-conformance evidence: the anchored envelope's committed key
@@ -229,7 +270,7 @@ class KRSNode:
                 _open_body(env, rec["E"], dek)
             except Exception:
                 ok = False
-        if ok:
+        if ok or self.colluding:
             return False                      # conformant: evidence rejected
         rc = self.dep.c.tx(self.acct, "voteNonConformance", data_id, reason)
         return int(rc["status"], 16) == 1
@@ -447,6 +488,7 @@ class Client:
         allp = parts + [e for e in extra if e is not None and "share" in e]
         shares = {p["idx"]: (p["share"][0], int.from_bytes(self._unwrap(p["share"][1], data_id + bytes([p["share"][0]])),
                                                             "big")) for p in allp}
+        self.last_shares = shares
         idx = sorted(shares)
         for i in range(len(idx)):
             for j in range(i + 1, len(idx)):
@@ -462,7 +504,7 @@ class Client:
     def retrieve(self, data_id: bytes, report=True):
         """Authorized retrieval. Returns (status, plaintext_or_None, timings, gas)."""
         tm = Timer()
-        self.last_faulty = []
+        self.last_faulty, self.last_shares = [], {}
         rc = tm.run("access_request", self.dep.c.tx, self.acct, "requestAccess", data_id)
         gas = int(rc["gasUsed"], 16)
         if not any(lg["topics"][0] == self.dep.topics["AccessGranted"] for lg in rc["logs"]):
@@ -487,9 +529,9 @@ class Client:
                 if dek is not None:
                     for node in self.krs.nodes:
                         node.verify_evidence(data_id, dek, reason)
-                elif reason == NC_KEY and not self.krs.audit_key(data_id, h.get("kc")):
-                    for node in self.krs.nodes[:self.krs.t]:
-                        node.dep.c.tx(node.acct, "voteNonConformance", data_id, reason)
+                elif reason == NC_KEY:
+                    for node in self.krs.nodes:
+                        node.verify_key_evidence(data_id, self.last_shares)
             return "NONCONFORMANT", None, tm.t, gas
 
         mode = rec["E"]

@@ -76,6 +76,7 @@ Each benchmark starts and stops its own chain and IPFS daemon; run them one at a
 | `python3 bench/bench_writecheck.py` | keyless write-time conformance check: false positives on 2,000 honest records, five misdeclaration attacks (write vs read detection) | `results/e9_writecheck.json` |
 | `python3 bench/bench_batch.py` | gas of Merkle-batched anchoring (16-1024 records per batch) and of proof-based reads | `results/e10_batch.json` |
 | `python3 bench/bench_krsfault.py` | a key-release node returning wrong shares: read still served, node identified, no false quarantine | `results/e11_krsfault.json` |
+| `python3 bench/bench_collusion.py` | gateway colluding with one KRS node: silent node on plaintext and wrong-key misdeclarations, false votes on conformant records | `results/e12_collusion.json` |
 | `python3 bench/aggregate_v2.py && python3 bench/make_figures_v2.py` | mean ± sd across runs; figures | `results/summary_v2.json`, `figures/` |
 
 `bench/run_all_v2.sh` runs security/gas, policy and the three Reth repetitions in sequence with cleanup in between.
@@ -98,5 +99,5 @@ Each benchmark starts and stops its own chain and IPFS daemon; run them one at a
 | Table 5 (adaptive vs uniform) | `results/e6_policy_v2.json` |
 | Fig. 3 (load burst) | `results/e8_dynamic.json` |
 | Parameter sensitivity | `results/e7_sensitivity.json` |
-| Write-time conformance, malicious KRS node | `results/e9_writecheck.json`, `results/e11_krsfault.json` |
+| Write-time conformance, early reads, malicious KRS node, collusion | `results/e9_writecheck.json`, `results/e11_krsfault.json`, `results/e12_collusion.json` |
 | Merkle-batched gas, fleet projection | `results/e10_batch.json` |

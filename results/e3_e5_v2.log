@@ -21,17 +21,17 @@
  "A3_non_gateway_reverted": 1.0,
  "nonconformance": {
   "A3_plaintext_under_AES_claim": {
-   "detected": 1.0,
+   "detected": 0.0,
    "flagged": 1.0,
    "denied_after": 1.0
   },
   "A3_header_mismatch": {
-   "detected": 1.0,
+   "detected": 0.0,
    "flagged": 1.0,
    "denied_after": 1.0
   },
   "A3_wrong_cipher_under_claim": {
-   "detected": 1.0,
+   "detected": 0.0,
    "flagged": 1.0,
    "denied_after": 1.0
   },
@@ -42,4 +42,4 @@
   }
  }
 }
-{'deploy_AdaptiveTrust': 1315511, 'admin_setEdgeNode': 46378, 'admin_setKrsNode': 46398, 'admin_setKrsThreshold': 45843, 'admin_setMinClass': 31176, 'admin_setAllowedModes': 50767, 'admin_setRoleCanRead': 46726, 'admin_registerDevice': 68973, 'admin_registerUser': 46412, 'logDecision_accepted': 131712, 'logDecision_rejected': 30479, 'requestAccess_granted': 42866, 'requestAccess_denied': 25965, 'reportTamper': 28644, 'reportNonConformance': 28318, 'voteNonConformance_first': 75786, 'voteNonConformance_flagging': 63166, 'deploy_BareAnchor': 275500, 'deploy_AnchorACL': 456967, 'deploy_NaiveTrust': 676465, 'baseline_bare_anchor': 93542, 'baseline_acl_anchor': 116264, 'baseline_acl_requestAccess': 38221, 'baseline_naive_two_tx': 191662}
+{'deploy_AdaptiveTrust': 1315511, 'admin_setEdgeNode': 46378, 'admin_setKrsNode': 46398, 'admin_setKrsThreshold': 45843, 'admin_setMinClass': 31176, 'admin_setAllowedModes': 50767, 'admin_setRoleCanRead': 46726, 'admin_registerDevice': 68973, 'admin_registerUser': 46412, 'logDecision_accepted': 131712, 'logDecision_rejected': 30479, 'requestAccess_granted': 42866, 'requestAccess_denied': 25965, 'reportTamper': 28644, 'reportNonConformance': 28318, 'voteNonConformance_first': 75786, 'voteNonConformance_flagging': 63166, 'deploy_BareAnchor': 275500, 'deploy_AnchorACL': 456967, 'deploy_NaiveTrust': 676465, 'baseline_bare_anchor': 93542, 'baseline_acl_anchor': 116263, 'baseline_acl_requestAccess': 38221, 'baseline_naive_two_tx': 191662}
