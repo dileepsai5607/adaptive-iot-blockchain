@@ -1,0 +1,136 @@
+{
+ "experiment": "E13 go/no-go on the author's computer: Apple silicon (aarch64), Linux VM with 4 cores and 3 GB RAM; MP-SPDZ 0.4.4 built from source (gcc 12, OpenSSL 3.6, Boost 1.85 from conda-forge); 3 parties on one machine, loopback network",
+ "notes": "half the records in each batch corrupted (wrong key or random body); 'lie' = a node inputs a wrong share. Times include preprocessing.",
+ "runs": [
+  {
+   "n": 1,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0340527,
+   "wall_s": 0.07288570900004743,
+   "global_MB": 1.35589,
+   "rounds": 450,
+   "clear_check_ms_per_record": 0.2360000000862783,
+   "honest_pass": 1,
+   "honest_total": 1,
+   "bad_detected": 0,
+   "bad_total": 0,
+   "verdicts": [
+    "pass"
+   ],
+   "ms_per_record": 34.0527,
+   "KB_per_record": 1355.89
+  },
+  {
+   "n": 64,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0595477,
+   "wall_s": 0.09851916699994945,
+   "global_MB": 7.77999,
+   "rounds": 590,
+   "clear_check_ms_per_record": 0.22672592187333862,
+   "honest_pass": 32,
+   "honest_total": 32,
+   "bad_detected": 32,
+   "bad_total": 32,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.9304328125,
+   "KB_per_record": 121.56234375
+  },
+  {
+   "n": 256,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.151679,
+   "wall_s": 0.1912747500000478,
+   "global_MB": 30.736,
+   "rounds": 1024,
+   "clear_check_ms_per_record": 0.2270826835939488,
+   "honest_pass": 128,
+   "honest_total": 128,
+   "bad_detected": 128,
+   "bad_total": 128,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.59249609375,
+   "KB_per_record": 120.0625
+  },
+  {
+   "n": 1024,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.501061,
+   "wall_s": 0.5487890000001698,
+   "global_MB": 122.56,
+   "rounds": 2760,
+   "clear_check_ms_per_record": 0.2300246582032095,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.4893173828125,
+   "KB_per_record": 119.6875
+  },
+  {
+   "n": 1024,
+   "protocol": "replicated-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0306783,
+   "wall_s": 0.07493129200020121,
+   "global_MB": 8.36648,
+   "rounds": 444,
+   "clear_check_ms_per_record": 0.22354760742171464,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.02995927734375,
+   "KB_per_record": 8.170390625
+  },
+  {
+   "n": 256,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": 2,
+   "mpc_time_s": 0.148135,
+   "wall_s": 0.18841983300012544,
+   "global_MB": 30.736,
+   "rounds": 1024,
+   "clear_check_ms_per_record": 4.898828098731656e-05,
+   "honest_pass": 0,
+   "honest_total": 256,
+   "bad_detected": 0,
+   "bad_total": 0,
+   "verdicts": [
+    "abort"
+   ],
+   "ms_per_record": 0.57865234375,
+   "KB_per_record": 120.0625
+  }
+ ]
+}
