@@ -1,0 +1,192 @@
+"""Keyed write-time conformance check run jointly by the three KRS nodes (Phase B).
+
+For a batch of newly anchored records, the nodes run one MP-SPDZ computation per cipher family:
+  - AES-GCM family (AES-GCM, AES+Mask, AES+PHE): mpc/gcm_tag.mpc reveals the GCM hash key and tag
+    mask; each node then checks the tag in the clear;
+  - ASCON-AEAD128: mpc/ascon_var.mpc computes the tag inside the computation and reveals one bit.
+Each node contributes only its own key share (y_i from its vault). Players 0 and 2 also input the
+public data, which must agree. Outcome per record: 'pass', 'fail' (the stored ciphertext is not a
+valid encryption under the committed key in the declared cipher) or 'abort' (inputs inconsistent:
+some node lied; nobody is accused and the record falls back to the read-time check).
+
+Batches are padded with dummy records to a power of two (at least 8) so compiled programs can be
+reused; ASCON programs are compiled per (batch size, maximum number of 16-byte blocks).
+"""
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "mpc"))
+from gcm_driver import check_tag  # noqa: E402
+
+MPSPDZ = os.environ.get("MPSPDZ", "/home/claude/tools/dl_mpspdz/mp-spdz-0.4.4")
+PROTOCOL = os.environ.get("MPC_PROTOCOL", "malicious-rep-bin")
+NMOD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+M64 = (1 << 64) - 1
+M128 = (1 << 128) - 1
+_compiled = set()
+
+
+def _s64(w):
+    return w - (1 << 64) if w >> 63 else w
+
+
+def _le(b):
+    return int.from_bytes(b, "little")
+
+
+def _bucket(n, lo=8):
+    b = lo
+    while b < n:
+        b *= 2
+    return b
+
+
+def _compile(name, *args):
+    key = (name,) + tuple(args)
+    prog = "-".join([name] + [str(a) for a in args])
+    if key not in _compiled and not os.path.exists(os.path.join(MPSPDZ, "Programs", "Bytecode", prog + "-0.bc")):
+        src = os.path.join(ROOT, "mpc", name + ".mpc")
+        dst = os.path.join(MPSPDZ, "Programs", "Source", name + ".mpc")
+        if not os.path.exists(dst) or open(src).read() != open(dst).read():
+            with open(dst, "w") as f:
+                f.write(open(src).read())
+        subprocess.run(["./compile.py", "-B", "64", name, *[str(a) for a in args]], cwd=MPSPDZ, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _compiled.add(key)
+    return prog
+
+
+def _run(prog, inputs, port=14100):
+    for p in range(3):
+        with open(os.path.join(MPSPDZ, "Player-Data", f"Input-P{p}-0"), "w") as f:
+            f.write(" ".join(str(_s64(w)) for w in inputs[p]) + "\n")
+    binary = os.path.join(MPSPDZ, f"{PROTOCOL}-party.x")
+    procs = [subprocess.Popen([binary, "-p", str(p), "-h", "localhost", "-pn", str(port), prog], cwd=MPSPDZ,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for p in range(3)]
+    outs = [pr.communicate()[0] for pr in procs]
+    o = outs[0]
+    stats = {"time_s": float(re.search(r"Time = ([\d.e+-]+) seconds", o).group(1)),
+             "MB": float(re.search(r"Global data sent = ([\d.e+-]+) MB", o).group(1)),
+             "rounds": int(re.search(r"~(\d+) rounds", o).group(1))}
+    return o, stats
+
+
+def _dummy_shares():
+    k, a = secrets.randbelow(NMOD), secrets.randbelow(NMOD)
+    return [(k + a * i) % NMOD for i in (1, 2, 3)]
+
+
+def _share_words(items, p):
+    words = []
+    for j in range(4):
+        for it in items:
+            words.append((it["y"][p] >> (64 * j)) & M64)
+    return words
+
+
+# ----------------------------------------------------------------------------------------------
+def check_gcm(items):
+    """items: dicts with y (3 shares), iv (12 B), aad, ct (body+tag). Returns verdicts, stats."""
+    n = _bucket(len(items))
+    pad = [{"y": _dummy_shares(), "iv": bytes(12), "aad": b"", "ct": bytes(16)} for _ in range(n - len(items))]
+    batch = items + pad
+    prog = _compile("gcm_tag", n, "ripple")
+    inputs = []
+    for p in range(3):
+        w = _share_words(batch, p)
+        if p in (0, 2):
+            for j in range(2):
+                for it in batch:
+                    w.append((int.from_bytes(it["iv"], "big") >> (64 * j)) & M64)
+        inputs.append(w)
+    out, stats = _run(prog, inputs)
+    rows = [ln.split()[1:] for ln in out.splitlines() if ln.startswith("R ")]
+    verdicts = []
+    for it, (ok, hk, m) in zip(items, rows):
+        if not int(ok, 0) & 1:
+            verdicts.append("abort")
+        else:
+            verdicts.append("pass" if check_tag(int(hk, 0) & M128, int(m, 0) & M128, it["aad"], it["ct"]) else "fail")
+    return verdicts, stats
+
+
+def _ascon_public(it, maxnf):
+    body, tag = it["ct"][:-16], it["ct"][-16:]
+    nf, rest = len(body) // 16, len(body) % 16
+    ad = it["aad"] + b"\x01" + b"\x00" * ((-len(it["aad"]) - 1) % 16)
+    assert len(ad) == 48
+    w = [_le(it["nonce"][:8]), _le(it["nonce"][8:])]
+    w += [_le(ad[i:i + 8]) for i in range(0, 48, 8)]
+    for j in range(maxnf + 1):
+        blk = body[16 * j:16 * j + 16]
+        blk = blk + b"\x00" * (16 - len(blk))
+        w += [_le(blk[:8]), _le(blk[8:])]
+    w += [_le(tag[:8]), _le(tag[8:])]
+    nmw = (maxnf + 1 + 63) // 64
+    act = sum(1 << j for j in range(nf))
+    fin = 1 << nf
+    w += [(act >> (64 * k)) & M64 for k in range(nmw)]
+    w += [(fin >> (64 * k)) & M64 for k in range(nmw)]
+    rep = (1 << (8 * rest)) - 1
+    padb = 1 << (8 * rest)
+    w += [rep & M64, rep >> 64, padb & M64, padb >> 64]
+    return w
+
+
+def check_ascon(items):
+    """items: dicts with y, nonce (16 B), aad (32 B), ct (body+tag)."""
+    n = _bucket(len(items))
+    maxnf = _bucket(max((len(it["ct"]) - 16) // 16 for it in items), lo=4)
+    pad = [{"y": _dummy_shares(), "nonce": bytes(16), "aad": bytes(32), "ct": bytes(16)}
+           for _ in range(n - len(items))]
+    batch = items + pad
+    prog = _compile("ascon_var", n, maxnf)
+    pubs = [_ascon_public(it, maxnf) for it in batch]
+    inputs = []
+    for p in range(3):
+        w = _share_words(batch, p)
+        if p in (0, 2):
+            for k in range(len(pubs[0])):
+                for pw in pubs:
+                    w.append(pw[k])
+        inputs.append(w)
+    out, stats = _run(prog, inputs)
+    rows = [ln.split()[1:] for ln in out.splitlines() if ln.startswith("A ")]
+    verdicts = ["abort" if not int(a, 0) & 1 else ("pass" if int(b, 0) & 1 else "fail") for a, b in rows[:len(items)]]
+    return verdicts, stats
+
+
+if __name__ == "__main__":
+    # self-test against real encryptions: honest, wrong key, wrong cipher; varied lengths
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    import crypto_modes as cm
+    rng = secrets.SystemRandom()
+    gi, ai, gexp, aexp = [], [], [], []
+    for i in range(20):
+        k = secrets.randbelow(NMOD)
+        key = k.to_bytes(32, "big")
+        y = [(k + 7 * j) % NMOD for j in (1, 2, 3)]
+        aad = secrets.token_bytes(32)
+        pt = secrets.token_bytes(rng.randrange(0, 200))
+        bad = i % 3
+        iv = secrets.token_bytes(12)
+        ct = AESGCM(key if bad != 1 else secrets.token_bytes(32)).encrypt(iv, pt, aad)
+        if bad == 2:
+            ct = cm.ascon_encrypt(key[:16], iv + bytes(4), aad, pt)
+        gi.append({"y": y, "iv": iv, "aad": aad, "ct": ct}); gexp.append("pass" if bad == 0 else "fail")
+        nonce = secrets.token_bytes(16)
+        ct2 = cm.ascon_encrypt((key if bad != 1 else secrets.token_bytes(32))[:16], nonce, aad, pt)
+        if bad == 2:
+            ct2 = AESGCM(key).encrypt(nonce[:12], pt, aad)
+        ai.append({"y": y, "nonce": nonce, "aad": aad, "ct": ct2}); aexp.append("pass" if bad == 0 else "fail")
+    t0 = time.time()
+    v, st = check_gcm(gi)
+    assert v == gexp, (v, gexp)
+    v2, st2 = check_ascon(ai)
+    assert v2 == aexp, (v2, aexp)
+    print("self-test ok", st, st2, f"{time.time() - t0:.1f}s incl. compile")

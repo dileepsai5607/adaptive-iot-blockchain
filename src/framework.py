@@ -202,6 +202,9 @@ class KRSNode:
         # not run yet (the request arrived before the node processed the anchor), run it now.
         if self.checked.get(data_id, "unchecked") == "unchecked":
             self.write_check(data_id)
+        svc = getattr(self, "service", None)
+        if self.checked[data_id] is None and svc is not None and svc.keyed_enabled and data_id not in svc.keyed:
+            svc.keyed_check([data_id])
         if self.checked[data_id] is not None:
             return None
         self.used.add(req)
@@ -306,7 +309,7 @@ def looks_plaintext(ct: bytes, sample=256) -> bool:
 
 
 def _open_body(env, mode, dek):
-    aad = canon(env["h"])
+    aad = sha256(canon(env["h"]))
     ct = base64.b64decode(env["ct"])
     nonce = bytes.fromhex(env["n"])
     if mode == cm.ASCON:
@@ -326,6 +329,59 @@ class KeyReleaseService:
                       for i in range(self.n)]
         for nd in self.nodes:
             nd.phe_n2 = phe_pub.n * phe_pub.n
+            nd.service = self
+        self.keyed_enabled = True      # Phase B: keyed write-time check by 3-party computation
+        self.keyed = {}                # data_id -> 'pass' | 'fail' | 'abort'
+        self.keyed_stats = []          # per batch: family, n, time_s, MB, rounds
+
+    def keyed_check(self, data_ids):
+        """Phase B: the nodes jointly check, without reconstructing any key, that each record's
+        ciphertext is a valid encryption under the committed key in the declared cipher. Records
+        that already failed the keyless check, plaintext records, and records some node has not
+        received are skipped. A 'fail' makes every node vote (all see the same output); an 'abort'
+        accuses nobody and leaves the record to the read-time check."""
+        import conformance_mpc as cmpc
+        if not all(nd.online for nd in self.nodes):
+            return {}
+        gcm, asc = [], []
+        for d in data_ids:
+            if d in self.keyed or any(nd.checked.get(d, "unchecked") not in (None, "unchecked") for nd in self.nodes):
+                continue
+            if any(d not in nd.vault for nd in self.nodes):
+                continue
+            rec = self.dep.record(d)
+            if rec["E"] == cm.NONE:
+                continue
+            ref, blob = self.nodes[0].storage(d)
+            env = json.loads(blob)
+            item = {"id": d, "y": [nd._share(d)[1] for nd in self.nodes], "aad": sha256(canon(env["h"])),
+                    "ct": base64.b64decode(env["ct"])}
+            nonce = bytes.fromhex(env["n"])
+            if rec["E"] == cm.ASCON:
+                if len(nonce) != 16 or len(item["ct"]) < 16:
+                    continue
+                item["nonce"] = nonce
+                asc.append(item)
+            else:
+                if len(nonce) != 12 or len(item["ct"]) < 16:
+                    continue
+                item["iv"] = nonce
+                gcm.append(item)
+        out = {}
+        for fam, items, fn in (("gcm", gcm, cmpc.check_gcm), ("ascon", asc, cmpc.check_ascon)):
+            for i in range(0, len(items), 256):
+                chunk = items[i:i + 256]
+                verdicts, st = fn(chunk)
+                self.keyed_stats.append(dict(family=fam, n=len(chunk), **st))
+                for it, v in zip(chunk, verdicts):
+                    out[it["id"]] = v
+        for d, v in out.items():
+            self.keyed[d] = v
+            if v == "fail":
+                for nd in self.nodes:
+                    nd.checked[d] = NC_AEAD
+                    nd._wc_vote(d, NC_AEAD, True)
+        return out
 
     def write_check(self, data_id, vote=True):
         """Every node checks the newly anchored record; returns the reasons found."""
@@ -442,7 +498,7 @@ class Gateway:
             header["vc"] = vc.hex()
         if header_override:
             header.update(header_override)
-        aad = canon(header)
+        aad = sha256(canon(header))          # the header is bound as associated data through its hash
         if E == cm.NONE or store_plaintext:
             ct = body
         elif mode == cm.ASCON:
