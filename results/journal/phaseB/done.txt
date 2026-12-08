@@ -1,0 +1,5 @@
+writecheck rc=0
+krsfault rc=0
+collusion rc=0
+security_gas rc=0
+ALLDONE
