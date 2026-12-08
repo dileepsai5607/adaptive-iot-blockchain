@@ -25,6 +25,7 @@ from gcm_driver import check_tag  # noqa: E402
 
 MPSPDZ = os.environ.get("MPSPDZ", "/home/claude/tools/dl_mpspdz/mp-spdz-0.4.4")
 PROTOCOL = os.environ.get("MPC_PROTOCOL", "malicious-rep-bin")
+EXTRA = os.environ.get("MPC_EXTRA", "").split()      # e.g. "-b 100000": larger preprocessing batches
 NMOD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 M64 = (1 << 64) - 1
 M128 = (1 << 128) - 1
@@ -61,15 +62,26 @@ def _compile(name, *args):
     return prog
 
 
-def _run(prog, inputs, port=14100):
+NET_IPFILES = None     # per-party host files (set by the network-emulation benchmark)
+
+
+def _run(prog, inputs, port=14100, _attempt=1):
     for p in range(3):
         with open(os.path.join(MPSPDZ, "Player-Data", f"Input-P{p}-0"), "w") as f:
             f.write(" ".join(str(_s64(w)) for w in inputs[p]) + "\n")
     binary = os.path.join(MPSPDZ, f"{PROTOCOL}-party.x")
-    procs = [subprocess.Popen([binary, "-p", str(p), "-h", "localhost", "-pn", str(port), prog], cwd=MPSPDZ,
+    net = (lambda p: ["-ip", NET_IPFILES[p]]) if NET_IPFILES else (lambda p: ["-h", "localhost", "-pn", str(port)])
+    procs = [subprocess.Popen([binary, "-p", str(p), *net(p), *EXTRA, prog], cwd=MPSPDZ,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for p in range(3)]
     outs = [pr.communicate()[0] for pr in procs]
     o = outs[0]
+    if "Time = " not in o:
+        with open(os.path.join(MPSPDZ, "logs", "conformance_fail.txt"), "a") as f:
+            f.write("\n=====\n" + "\n-----\n".join(outs))
+        if _attempt < 3:
+            time.sleep(2)
+            return _run(prog, inputs, port + 10, _attempt + 1)
+        raise RuntimeError("MPC run failed three times; see logs/conformance_fail.txt")
     stats = {"time_s": float(re.search(r"Time = ([\d.e+-]+) seconds", o).group(1)),
              "MB": float(re.search(r"Global data sent = ([\d.e+-]+) MB", o).group(1)),
              "rounds": int(re.search(r"~(\d+) rounds", o).group(1))}
