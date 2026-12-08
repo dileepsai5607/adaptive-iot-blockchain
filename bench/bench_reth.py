@@ -91,7 +91,7 @@ def main():
         t3 = time.perf_counter()
         h = sha256(env, ref.encode())
         if dek is not None:
-            krs.deposit(r.data_id, dek)          # Shamir split + seal at 3 KRS nodes
+            gw.deposit(r.data_id)                # Pedersen-verified shares, sealed at 3 KRS nodes
         t4 = time.perf_counter()
         t4h = t4
         txh = dep.chain.submit(gw.acct, dep.c.address,

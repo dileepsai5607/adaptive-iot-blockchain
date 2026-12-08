@@ -55,7 +55,8 @@ def main():
                      ("header_mismatch", dict(header_override={"cls": 0, "mode": cm.ASCON})),
                      ("wrong_cipher_under_claim", dict(encrypt_as=cm.ASCON)),
                      ("wrong_cipher_disguised_framing", dict(encrypt_as=cm.ASCON, disguise=True)),
-                     ("wrong_key_deposited", "WRONGKEY")):
+                     ("wrong_key_deposited", "WRONGKEY"),
+                     ("other_key_committed", dict(commit_other_key=True))):
         at_write = flagged_write = at_read = flagged_total = denied = 0
         for r in [pool.pop() for _ in range(TRIALS)]:
             x = gw.ingest(r, deposit_key=os.urandom(32)) if kw == "WRONGKEY" else gw.ingest(r, **kw)

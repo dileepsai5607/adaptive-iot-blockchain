@@ -1,0 +1,10 @@
+{'n': 2000, 'false_positives': 0, 'modes': {'None': 524, 'AES-GCM': 414, 'ASCON-128': 304, 'AES+Mask': 557, 'AES+PHE': 201}, 'check_ms_per_node': {'mean': 0.6080577101668988, 'median': 0.5524785000072068, 'p95': 1.2312883333341536}}
+plaintext_under_AES_claim {'detected_at_write': 1.0, 'flagged_at_write': 1.0, 'detected_at_read_of_rest': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+header_mismatch {'detected_at_write': 1.0, 'flagged_at_write': 1.0, 'detected_at_read_of_rest': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+wrong_cipher_under_claim {'detected_at_write': 1.0, 'flagged_at_write': 1.0, 'detected_at_read_of_rest': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+wrong_cipher_disguised_framing {'detected_at_write': 0.0, 'flagged_at_write': 0.0, 'detected_at_read_of_rest': 1.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+wrong_key_deposited {'detected_at_write': 1.0, 'flagged_at_write': 1.0, 'detected_at_read_of_rest': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+other_key_committed {'detected_at_write': 0.0, 'flagged_at_write': 0.0, 'detected_at_read_of_rest': 1.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+early read plaintext_under_AES_claim {'no_key_released': 1.0, 'quarantined': 1.0}
+early read header_mismatch {'no_key_released': 1.0, 'quarantined': 1.0}
+early read wrong_cipher_under_claim {'no_key_released': 1.0, 'quarantined': 1.0}

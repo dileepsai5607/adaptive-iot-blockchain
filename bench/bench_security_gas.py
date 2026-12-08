@@ -75,10 +75,13 @@ def main():
     # threshold KRS: a single compromised node's share reveals nothing; one node offline is tolerated
     one_share = ok_offline = fail_two_offline = 0
     for r, w in rng.sample(enc, TRIALS):
-        x, y = krs.nodes[0]._share(r.data_id)
-        h_kc = json.loads(gw.fetch(w["ref"]))["h"]["kc"]
-        from framework import key_commit
-        one_share += key_commit(r.data_id, th.shamir_combine([(x, y)], 32)) != h_kc
+        # with one share (x, y, z) every key is equally likely: interpolating it with any guessed
+        # second point yields a key that does not open the commitment
+        import pedersen_vss as vss
+        x, y, z = krs.nodes[0]._share(r.data_id)
+        vc = bytes.fromhex(json.loads(gw.fetch(w["ref"]))["h"]["vc"])
+        k_guess, r_guess = vss.reconstruct([(x, y, z), (x % 3 + 1, vss.new_key(), vss.new_key())])
+        one_share += not vss.opens(vc, k_guess, r_guess)
     for r, _ in rng.sample(enc, TRIALS // 2):
         krs.nodes[1].online = False
         ok_offline += doctor.retrieve(r.data_id)[0] == "OK"
@@ -168,7 +171,8 @@ def main():
     for name, kw in (("A3_plaintext_under_AES_claim", dict(store_plaintext=True)),
                      ("A3_header_mismatch", dict(header_override={"cls": 0, "mode": cm.ASCON})),
                      ("A3_wrong_cipher_under_claim", dict(encrypt_as=cm.ASCON)),
-                     ("A3_wrong_key_deposited", "WRONGKEY")):
+                     ("A3_wrong_key_deposited", "WRONGKEY"),
+                     ("A3_other_key_committed", dict(commit_other_key=True))):
         detected = flagged = denied_after = 0
         for r in [wear_f.pop() for _ in range(TRIALS)]:
             if kw == "WRONGKEY":
@@ -176,8 +180,9 @@ def main():
             else:
                 x = gw.ingest(r, **kw)
             assert x["accepted"]
+            krs.write_check(r.data_id)                     # nodes process the new anchor
             st_ = doctor.retrieve(r.data_id)[0]
-            detected += st_ == "NONCONFORMANT"
+            detected += st_ in ("NONCONFORMANT", "KEY_REFUSED") or dep.record(r.data_id)["status"] == 1
             flagged += dep.record(r.data_id)["status"] == 1
             denied_after += admin.retrieve(r.data_id)[0] == "DENIED"
         nc[name] = {"detected": detected / TRIALS, "flagged": flagged / TRIALS, "denied_after": denied_after / TRIALS}

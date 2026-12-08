@@ -1,0 +1,12 @@
+{
+ "node1_malicious": {
+  "read_ok": 1.0,
+  "faulty_identified": 1.0,
+  "false_quarantine": 0.0
+ },
+ "node2_malicious": {
+  "read_ok": 1.0,
+  "faulty_identified": 1.0,
+  "false_quarantine": 0.0
+ }
+}

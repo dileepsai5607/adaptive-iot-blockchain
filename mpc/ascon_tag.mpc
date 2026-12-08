@@ -1,0 +1,167 @@
+# Three KRS nodes jointly check, for a batch of N records, that each record's ASCON-AEAD128
+# ciphertext carries a valid tag under the record key they hold in shares, without reconstructing
+# the key in the clear and without decrypting. Reveals one bit per record (tag valid) and one bit
+# per record (inputs consistent).
+#
+# Key shares: as in gcm_tag.mpc (degree-1 shares over Z_n, n = secp256k1 order, collinearity
+# check, K = 2*y1 - y2). ASCON-AEAD128 uses the first 16 bytes of the 32-byte big-endian key.
+# Public data (nonce, padded associated data, ciphertext blocks, tag) is input by players 0 and 2
+# and must agree, so a single node cannot change what is checked.
+#
+# Compile: ./compile.py -B 64 ascon_tag N AD_LEN CT_LEN      (lengths in bytes, same for the batch)
+N = int(program.args[1])
+AD_LEN = int(program.args[2])
+CT_LEN = int(program.args[3])          # ciphertext body, without the 16-byte tag
+NA = (AD_LEN + 16) // 16 if AD_LEN else 0          # padded AD blocks
+NF = CT_LEN // 16                                  # full ciphertext blocks
+REST = CT_LEN % 16
+
+W = 259
+NMOD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+IV = 0x00001000808C0001
+RC = [0xF0, 0xE1, 0xD2, 0xC3, 0xB4, 0xA5, 0x96, 0x87, 0x78, 0x69, 0x5A, 0x4B]
+sbN = sbits.get_type(N)
+ZERO, ONES = sbN(0), sbN((1 << N) - 1)
+si64 = sbitintvec.get_type(64)
+
+
+def const_bits(c, w):
+    return [ONES if (c >> i) & 1 else ZERO for i in range(w)]
+
+
+def read_words(player, n_words):
+    out = []
+    for _ in range(n_words):
+        out.append(si64.get_input_from(player, size=N).v)
+    return out
+
+
+def add(a, b, carry=None):                       # ripple-carry, one AND per bit
+    out, c = [], carry if carry is not None else ZERO
+    for x, y in zip(a, b):
+        t = x ^ c
+        out.append(t ^ y)
+        c = c ^ (t & (y ^ c))
+    return out
+
+
+def sub(a, b):
+    return add(a, [ONES ^ y for y in b], carry=ONES)
+
+
+def select(cond, x, y):
+    return [yi ^ (cond & (xi ^ yi)) for xi, yi in zip(x, y)]
+
+
+def reduce_mod(t):
+    d1 = sub(t, const_bits(NMOD, W))
+    d2 = sub(t, const_bits(2 * NMOD, W))
+    return select(d1[W - 1], t, select(d2[W - 1], d1, d2))
+
+
+def lin(p, q):
+    return reduce_mod(add([ZERO] + p[:W - 1], sub(const_bits(NMOD, W), q)))
+
+
+def all_equal(a, b):
+    acc = [ONES ^ x ^ y for x, y in zip(a, b)]
+    while len(acc) > 1:
+        acc = [acc[i] & acc[i + 1] for i in range(0, len(acc) - 1, 2)] + (acc[-1:] if len(acc) % 2 else [])
+    return acc[0]
+
+
+def flat(ws):
+    return [b for w in ws for b in w]
+
+
+# ---------------- ASCON on bit-sliced 64-bit words (lists of 64 sbits, LSB first) -------------
+def xor(a, b):
+    return [x ^ y for x, y in zip(a, b)]
+
+
+def xorc(a, c):
+    return [x ^ ONES if (c >> i) & 1 else x for i, x in enumerate(a)]
+
+
+def notw(a):
+    return [ONES ^ x for x in a]
+
+
+def andw(a, b):
+    return [x & y for x, y in zip(a, b)]
+
+
+def rotr(a, n):
+    return [a[(i + n) % 64] for i in range(64)]
+
+
+def perm(s, rounds):
+    x0, x1, x2, x3, x4 = s
+    for c in RC[12 - rounds:]:
+        x2 = xorc(x2, c)
+        x0 = xor(x0, x4); x4 = xor(x4, x3); x2 = xor(x2, x1)
+        t0 = andw(notw(x0), x1); t1 = andw(notw(x1), x2); t2 = andw(notw(x2), x3)
+        t3 = andw(notw(x3), x4); t4 = andw(notw(x4), x0)
+        x0 = xor(x0, t1); x1 = xor(x1, t2); x2 = xor(x2, t3); x3 = xor(x3, t4); x4 = xor(x4, t0)
+        x1 = xor(x1, x0); x0 = xor(x0, x4); x3 = xor(x3, x2); x2 = notw(x2)
+        x0 = xor(x0, xor(rotr(x0, 19), rotr(x0, 28)))
+        x1 = xor(x1, xor(rotr(x1, 61), rotr(x1, 39)))
+        x2 = xor(x2, xor(rotr(x2, 1), rotr(x2, 6)))
+        x3 = xor(x3, xor(rotr(x3, 10), rotr(x3, 17)))
+        x4 = xor(x4, xor(rotr(x4, 7), rotr(x4, 41)))
+    return [x0, x1, x2, x3, x4]
+
+
+# ---------------- inputs --------------------------------------------------------------------
+y1 = flat(read_words(0, 4)) + [ZERO] * (W - 256)
+y2 = flat(read_words(1, 4)) + [ZERO] * (W - 256)
+y3 = flat(read_words(2, 4)) + [ZERO] * (W - 256)
+n_pub = 2 + 2 * NA + 2 * NF + 2 + 2
+pub_a = read_words(0, n_pub)
+pub_b = read_words(2, n_pub)
+consistent = all_equal(lin(y2, y1), y3) & all_equal(flat(pub_a), flat(pub_b))
+K = lin(y1, y2)[:256]
+# ASCON key = first 16 bytes of K as 32 big-endian bytes, loaded as little-endian words
+k0 = [K[8 * (31 - b // 8) + b % 8] for b in range(64)]
+k1 = [K[8 * (23 - b // 8) + b % 8] for b in range(64)]
+
+pos = 0
+
+
+def take(n):
+    global pos
+    out = pub_a[pos:pos + n]
+    pos += n
+    return out
+
+
+n0, n1 = take(2)
+ad_blocks = [take(2) for _ in range(NA)]
+ct_blocks = [take(2) for _ in range(NF)]
+last = take(2)
+tag = take(2)
+
+# ---------------- tag computation -------------------------------------------------------------
+s = perm([const_bits(IV, 64), k0, k1, n0, n1], 12)
+s[3] = xor(s[3], k0); s[4] = xor(s[4], k1)
+for lo, hi in ad_blocks:
+    s[0] = xor(s[0], lo); s[1] = xor(s[1], hi)
+    s = perm(s, 8)
+s[4] = xorc(s[4], 1 << 63)
+for lo, hi in ct_blocks:
+    s[0], s[1] = lo, hi
+    s = perm(s, 8)
+rate = s[0] + s[1]
+cbits = last[0] + last[1]
+rate = [cbits[i] if i < 8 * REST else rate[i] for i in range(128)]
+rate[8 * REST] = rate[8 * REST] ^ ONES
+s[0], s[1] = rate[:64], rate[64:]
+s[2] = xor(s[2], k0); s[3] = xor(s[3], k1)
+s = perm(s, 12)
+t_calc = xor(s[3], k0) + xor(s[4], k1)
+valid = all_equal(t_calc, tag[0] + tag[1])
+
+okv = sbitvec.from_vec([consistent]).elements()
+tv = sbitvec.from_vec([valid]).elements()
+for i in range(N):
+    print_ln('A %s %s', okv[i].reveal(), tv[i].reveal())

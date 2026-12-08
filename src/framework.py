@@ -12,6 +12,8 @@ import time
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import crypto_modes as cm
+import pedersen_vss as vss
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import edge
 import threshold as th
 from chain import Chain, Contract, keccak_sig, load_artifacts
@@ -25,7 +27,7 @@ ROLE_READ = {
     "Operator": ["industrial_plc", "cctv_frame", "traffic_counter", "env_sensor"],
 }
 # Non-conformance reason codes
-NC_HEADER, NC_AEAD, NC_KEY, NC_FORMAT = 1, 2, 3, 4
+NC_HEADER, NC_AEAD, NC_KEY, NC_FORMAT, NC_SHARE = 1, 2, 3, 4, 5
 
 
 def b32(s: str) -> bytes:
@@ -41,6 +43,12 @@ def sha256(*parts: bytes) -> bytes:
 
 def key_commit(data_id: bytes, dek: bytes) -> str:
     return sha256(b"kc|", data_id, dek).hex()
+
+
+def deposit_msg(data_id: bytes, vc: bytes, i: int, y: int, z: int) -> bytes:
+    """What the gateway signs when it deposits share i: a node can later show the signed share
+    as evidence that the gateway dealt an inconsistent share."""
+    return b"deposit|" + data_id + vc + bytes([i]) + y.to_bytes(32, "big") + z.to_bytes(32, "big")
 
 
 def canon(obj) -> bytes:
@@ -121,9 +129,10 @@ class Deployment:
 
 # --------------------------------------------------------------------------
 class KRSNode:
-    """One key-release node. Holds only its Shamir share of each data key (sealed under its own
-    master key) and its share of the Paillier decryption exponent. It verifies every on-chain
-    grant independently and honours each grant once."""
+    """One key-release node. Holds only its Pedersen-verified share of each data key (sealed under
+    its own master key) and its share of the Paillier decryption exponent. It checks every share
+    against the record's commitments on deposit, verifies every on-chain grant independently and
+    honours each grant once."""
 
     def __init__(self, idx, account, dep: Deployment, phe_share_fn, storage):
         self.idx, self.acct, self.dep = idx, account, dep
@@ -135,15 +144,41 @@ class KRSNode:
         self.storage = storage   # read access to off-chain storage, for evidence checks
         self.checked = {}        # data_id -> None (passed) or reason code of the write-time check
         self.colluding = False   # test hook: a node colluding with a gateway never votes
+        self.dealt = {}          # data_id -> commitments the gateway dealt against
+        self.complaints = {}     # data_id -> this node's signed evidence of an inconsistent share
+        self.peer_complaints = {}  # data_id -> verified evidence from another node
 
-    def deposit(self, data_id, share):
-        x, y = share
+    def deposit(self, data_id, vc, share, sig, gw_pub):
+        """Phase A: accept a share only if it is signed by the gateway and lies on the committed
+        line. An inconsistent share is kept as signed evidence and leads to a vote once the record
+        is anchored (the contract accepts votes only for anchored records)."""
+        x, y, z = share
+        gw_pub.verify(sig, deposit_msg(data_id, vc, x, y, z))
+        ok = vss.verify_share(vc, x, y, z)
         n = os.urandom(12)
-        self.vault[data_id] = (x, n + AESGCM(self.master).encrypt(n, y.to_bytes(66, "big"), data_id))
+        self.vault[data_id] = (x, n + AESGCM(self.master).encrypt(n, y.to_bytes(32, "big") + z.to_bytes(32, "big"),
+                                                                  data_id))
+        self.dealt[data_id] = vc
+        if not ok:
+            self.complaints[data_id] = {"i": x, "y": y, "z": z, "sig": sig, "vc": vc}
+        return ok
 
     def _share(self, data_id):
         x, blob = self.vault[data_id]
-        return x, int.from_bytes(AESGCM(self.master).decrypt(blob[:12], blob[12:], data_id), "big")
+        raw = AESGCM(self.master).decrypt(blob[:12], blob[12:], data_id)
+        return x, int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")
+
+    def verify_complaint(self, data_id, ev, gw_pub):
+        """Another node's complaint: the gateway's signed share that is off the committed line.
+        Accepted only if the signature holds and the share really fails the check."""
+        try:
+            gw_pub.verify(ev["sig"], deposit_msg(data_id, ev["vc"], ev["i"], ev["y"], ev["z"]))
+        except Exception:
+            return False
+        if vss.verify_share(ev["vc"], ev["i"], ev["y"], ev["z"]):
+            return False
+        self.peer_complaints[data_id] = ev
+        return True
 
     def _check_grant(self, data_id, user, tx_hash):
         rc = self.dep.chain.rpc("eth_getTransactionReceipt", [tx_hash])
@@ -172,10 +207,11 @@ class KRSNode:
         self.used.add(req)
         out = {"idx": self.idx}
         if data_id in self.vault:
-            x, y = self._share(data_id)
+            x, y, z = self._share(data_id)
             if getattr(self, "corrupt", False):        # fault injection: a malicious node lies
-                y = (y + 1 + int.from_bytes(os.urandom(8), "big")) % th.P521
-            out["share"] = (x, cm.wrap_key(user_pub, y.to_bytes(66, "big"), data_id + bytes([x])))
+                y = (y + 1 + int.from_bytes(os.urandom(8), "big")) % vss.N
+            out["share"] = (x, cm.wrap_key(user_pub, y.to_bytes(32, "big") + z.to_bytes(32, "big"),
+                                           data_id + bytes([x])))
         if phe_values:
             out["phe"] = {k: self.phe_partial(self.idx, int(v, 16)) for k, v in phe_values.items()}
         return out
@@ -213,7 +249,12 @@ class KRSNode:
         if E == cm.NONE:
             self.checked[data_id] = None
             return None
-        ok = isinstance(h.get("kc"), str) and len(h["kc"]) == 64
+        vc = h.get("vc")
+        if not isinstance(vc, str) or self.dealt.get(data_id) is None or vc != self.dealt[data_id].hex():
+            return self._wc_vote(data_id, NC_SHARE, vote)          # header commits to a key not dealt to us
+        if data_id in self.complaints or data_id in self.peer_complaints:
+            return self._wc_vote(data_id, NC_SHARE, vote)          # gateway dealt an off-line share
+        ok = True
         ok &= len(nonce) == (16 if E == cm.ASCON else 12) and len(ct) >= 16 + 2
         ok &= not looks_plaintext(ct)
         if E == cm.AES_PHE:
@@ -227,42 +268,19 @@ class KRSNode:
             self.dep.c.tx(self.acct, "voteNonConformance", data_id, reason)
         return reason
 
-    def verify_key_evidence(self, data_id, shares):
-        """Evidence that the gateway deposited a key other than the one it committed to: the shares
-        released for one grant. The node confirms that its own share is among them, that all shares
-        lie on one line (so no node lied), and that the secret they define does not match kc in the
-        anchored envelope. With two honest nodes the line is fixed by honest shares, so a faulty node
-        cannot frame a gateway. Votes on-chain if the evidence holds."""
-        if self.colluding or data_id not in self.vault:
-            return False
-        if shares.get(self.idx) != self._share(data_id):
-            return False
-        pts = sorted(shares.values())
-        if len(pts) < 2:
-            return False
-        secret = th.shamir_combine(pts[:2], 32)
-        if any(th.shamir_combine([pts[0], p], 32) != secret for p in pts[2:]):
-            return False                      # inconsistent shares: a node lied, not the gateway
-        rec = self.dep.record(data_id)
-        ref, blob = self.storage(data_id)
-        if sha256(ref.encode()) != rec["ref"] or sha256(blob, ref.encode()) != rec["H"]:
-            return False
-        if json.loads(blob)["h"].get("kc") == key_commit(data_id, secret):
-            return False                      # deposited key matches the commitment: no evidence
-        rc = self.dep.c.tx(self.acct, "voteNonConformance", data_id, NC_KEY)
-        return int(rc["status"], 16) == 1
-
-    def verify_evidence(self, data_id, dek, reason):
-        """Check a reader's non-conformance evidence: the anchored envelope's committed key
-        equals the presented key, yet the envelope does not open under the declared mode.
+    def verify_evidence(self, data_id, opening, reason):
+        """Check a reader's non-conformance evidence: an opening (K, r0) of the commitment in the
+        anchored envelope, under which the envelope does not open in the declared mode.
         Votes on-chain if the evidence holds."""
+        k, r0 = opening
+        dek = vss.key_bytes(k)
         rec = self.dep.record(data_id)
         ref, blob = self.storage(data_id)
         if sha256(ref.encode()) != rec["ref"] or sha256(blob, ref.encode()) != rec["H"]:
             return False                      # not the anchored object: not evidence
         env = json.loads(blob)
         h = env["h"]
-        if h.get("kc") != key_commit(data_id, dek):
+        if not isinstance(h.get("vc"), str) or not vss.opens(bytes.fromhex(h["vc"]), k, r0):
             return False                      # presented key is not the gateway's committed key
         ok = h["mode"] == rec["E"] and h["cls"] == rec["C"]
         if ok and rec["E"] != cm.NONE:
@@ -313,9 +331,17 @@ class KeyReleaseService:
         """Every node checks the newly anchored record; returns the reasons found."""
         return [nd.write_check(data_id, vote) for nd in self.nodes if nd.online]
 
-    def deposit(self, data_id, dek):
-        for node, share in zip(self.nodes, th.shamir_split(dek, self.n, self.t)):
-            node.deposit(data_id, share)
+    def deposit(self, data_id, vc, signed_shares, gw_pub):
+        """Each node receives and checks its own share; a node holding an inconsistent share
+        publishes it (signed by the gateway) and the other nodes verify the complaint."""
+        oks = [node.deposit(data_id, vc, share, sig, gw_pub)
+               for node, (share, sig) in zip(self.nodes, signed_shares)]
+        for node in self.nodes:
+            if data_id in node.complaints:
+                for other in self.nodes:
+                    if other is not node:
+                        other.verify_complaint(data_id, node.complaints[data_id], gw_pub)
+        return oks
 
     def release(self, data_id, user, user_pub, tx_hash, phe_values=None):
         """Contacts nodes until t have answered (each verifies the grant itself)."""
@@ -327,11 +353,6 @@ class KeyReleaseService:
             if len(got) == self.t:
                 break
         return got if len(got) == self.t else None
-
-    def audit_key(self, data_id, committed):
-        """Joint audit for a disputed record (key-mismatch report): t nodes pool shares."""
-        shares = [n._share(data_id) for n in self.nodes[:self.t] if data_id in n.vault]
-        return key_commit(data_id, th.shamir_combine(shares)) == committed
 
 
 # --------------------------------------------------------------------------
@@ -360,6 +381,9 @@ class Gateway:
         self.dep, self.acct, self.krs = dep, account, krs
         self.phe_pub = phe_pub
         self.mask_master = os.urandom(32)
+        self.sign_key = Ed25519PrivateKey.generate()      # signs key-share deposits (Phase A evidence)
+        self.sign_pub = self.sign_key.public_key()
+        self.dealings = {}                                 # data_id -> (vc, shares), until deposited
         self.mask_epoch_s = 86400          # masking key rotates daily: tokens link only within one epoch
         self.sql, self.ipfs = sql, ipfs
         self.ipfs_threshold = ipfs_threshold
@@ -384,7 +408,7 @@ class Gateway:
 
     # ---- Protection
     def protect(self, r: edge.Record, C: int, E: int, header_override=None, encrypt_as=None,
-                store_plaintext=False, disguise=False):
+                store_plaintext=False, disguise=False, commit_other_key=False):
         """header_override / encrypt_as / store_plaintext are used only by the
         non-conformance experiments to emulate a misbehaving gateway."""
         prof = edge.PROFILES[r.dtype]
@@ -409,8 +433,13 @@ class Gateway:
         mode = E if encrypt_as is None else encrypt_as
         dek, nonce = None, b""
         if E != cm.NONE:
-            dek = os.urandom(32)
-            header["kc"] = key_commit(r.data_id, dek)
+            k = vss.new_key()
+            dek = vss.key_bytes(k)
+            # commit_other_key: the header commits to (and the nodes receive) a key other than the
+            # one used to encrypt; Phase A cannot see this, the tag check or the first read does.
+            vc, shares = vss.deal(vss.new_key() if commit_other_key else k)
+            self.dealings[r.data_id] = (vc, shares)
+            header["vc"] = vc.hex()
         if header_override:
             header.update(header_override)
         aad = canon(header)
@@ -446,6 +475,15 @@ class Gateway:
         accepted = any(lg["topics"][0] == self.dep.topics["DecisionLogged"] for lg in rc["logs"])
         return accepted, int(rc["gasUsed"], 16)
 
+    def deposit(self, data_id, inconsistent=False):
+        """Deal the record key's Pedersen shares to the KRS nodes, each signed. `inconsistent`
+        emulates a gateway that deposits shares of another key than the one it committed to."""
+        vc, shares = self.dealings.pop(data_id)
+        if inconsistent:
+            shares = vss.deal(vss.new_key())[1]
+        signed = [(sh, self.sign_key.sign(deposit_msg(data_id, vc, *sh))) for sh in shares]
+        return self.krs.deposit(data_id, vc, signed, self.sign_pub)
+
     def ingest(self, r: edge.Record, override=None, deposit_key=None, **misbehave):
         """Full write path. `override=(C, E)` and `misbehave` emulate a malicious gateway."""
         tm = Timer()
@@ -457,7 +495,7 @@ class Gateway:
         ref = tm.run("store", self.store, env)
         h = tm.run("hash", sha256, env, ref.encode())
         if dek is not None:
-            tm.run("key_deposit", self.krs.deposit, r.data_id, deposit_key or dek)
+            tm.run("key_deposit", self.deposit, r.data_id, deposit_key is not None)
         self.util.add(t_start, time.perf_counter())
         accepted, gas = tm.run("chain_anchor", self.anchor, r, C, E, h, ref)
         if accepted:
@@ -482,29 +520,38 @@ class Client:
     def fetch(self, ref):
         return self.gw.fetch(ref)
 
-    def _recover_with_extra_share(self, data_id, parts, tx_hash, kc):
-        have = {p["idx"] for p in parts}
-        extra = [nd.release(data_id, self.acct, self.pub, tx_hash) for nd in self.krs.nodes if nd.idx not in have]
-        allp = parts + [e for e in extra if e is not None and "share" in e]
-        shares = {p["idx"]: (p["share"][0], int.from_bytes(self._unwrap(p["share"][1], data_id + bytes([p["share"][0]])),
-                                                            "big")) for p in allp}
-        self.last_shares = shares
-        idx = sorted(shares)
-        for i in range(len(idx)):
-            for j in range(i + 1, len(idx)):
-                try:
-                    dek = th.shamir_combine([shares[idx[i]], shares[idx[j]]], 32)
-                except OverflowError:
-                    continue
-                if key_commit(data_id, dek) == kc:
-                    faulty = [k for k in idx if k not in (idx[i], idx[j])]
-                    return dek, faulty
-        return None
+    def _share_of(self, p, data_id):
+        x, blob = p["share"]
+        raw = self._unwrap(blob, data_id + bytes([x]))
+        return x, int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")
+
+    def _key_from_shares(self, data_id, parts, tx_hash, vc):
+        """Reconstruct (K, r0) from verified shares. A share that fails its check against the
+        commitments identifies a faulty node; the reader then asks the remaining node."""
+        good, faulty = [], []
+
+        def take(p):
+            sh = self._share_of(p, data_id)
+            if vss.verify_share(vc, *sh):
+                good.append(sh)
+            else:
+                faulty.append(p["idx"])
+        for p in parts:
+            take(p)
+        if len(good) < 2:
+            asked = {p["idx"] for p in parts}
+            for nd in self.krs.nodes:
+                if nd.idx not in asked and len(good) < 2:
+                    e = nd.release(data_id, self.acct, self.pub, tx_hash)
+                    if e is not None and "share" in e:
+                        take(e)
+        self.last_faulty = faulty
+        return vss.reconstruct(good[:2]) if len(good) >= 2 else None
 
     def retrieve(self, data_id: bytes, report=True):
         """Authorized retrieval. Returns (status, plaintext_or_None, timings, gas)."""
         tm = Timer()
-        self.last_faulty, self.last_shares = [], {}
+        self.last_faulty = []
         rc = tm.run("access_request", self.dep.c.tx, self.acct, "requestAccess", data_id)
         gas = int(rc["gasUsed"], 16)
         if not any(lg["topics"][0] == self.dep.topics["AccessGranted"] for lg in rc["logs"]):
@@ -523,42 +570,32 @@ class Client:
         env = json.loads(blob)
         h = env["h"]
 
-        def nonconformant(reason, dek=None):
+        def nonconformant(reason, opening=None):
             if report:
                 self.dep.c.tx(self.acct, "reportNonConformance", data_id, reason)
-                if dek is not None:
+                if opening is not None:
                     for node in self.krs.nodes:
-                        node.verify_evidence(data_id, dek, reason)
-                elif reason == NC_KEY:
-                    for node in self.krs.nodes:
-                        node.verify_key_evidence(data_id, self.last_shares)
+                        node.verify_evidence(data_id, opening, reason)
             return "NONCONFORMANT", None, tm.t, gas
 
         mode = rec["E"]
-        dek = None
+        dek = opening = None
         if mode != cm.NONE:
             parts = tm.run("key_release", self.krs.release, data_id, self.acct, self.pub, rc["transactionHash"],
                            env["phe"] or None)
             if parts is None:
                 return "KEY_REFUSED", None, tm.t, gas
 
-            def combine():
-                shares = [(p["share"][0], int.from_bytes(self._unwrap(p["share"][1], data_id + bytes([p["share"][0]])),
-                                                          "big")) for p in parts]
-                return th.shamir_combine(shares, 32)
             try:
-                dek = tm.run("key_combine", combine)
-            except OverflowError:                       # a wrong share yields an out-of-range secret
-                dek = b""
-            if h.get("kc") != key_commit(data_id, dek):
-                # A faulty KRS node may have returned a wrong share: ask the remaining node(s) and
-                # try every pair; a pair that matches kc identifies the faulty node.
-                fixed = self._recover_with_extra_share(data_id, parts, rc["transactionHash"], h.get("kc"))
-                if fixed is None:
-                    return nonconformant(NC_KEY)
-                dek, self.last_faulty = fixed
+                vc = bytes.fromhex(h["vc"])
+            except Exception:
+                return nonconformant(NC_SHARE)
+            opening = tm.run("key_combine", self._key_from_shares, data_id, parts, rc["transactionHash"], vc)
+            if opening is None:
+                return "KEY_REFUSED", None, tm.t, gas
+            dek = vss.key_bytes(opening[0])
         if h.get("mode") != mode or h.get("cls") != rec["C"] or h.get("id") != data_id.hex():
-            return nonconformant(NC_HEADER, dek)
+            return nonconformant(NC_HEADER, opening)
 
         def open_env():
             body = base64.b64decode(env["ct"]) if mode == cm.NONE else _open_body(env, mode, dek)
@@ -572,5 +609,5 @@ class Client:
         try:
             pt = tm.run("decrypt", open_env)
         except Exception:
-            return nonconformant(NC_AEAD, dek)
+            return nonconformant(NC_AEAD, opening)
         return "OK", pt, tm.t, gas

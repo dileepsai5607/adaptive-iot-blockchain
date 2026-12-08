@@ -52,6 +52,20 @@ def main():
         ok += doctor.retrieve(r.data_id)[0] == "OK"
     res["C3_false_vote_by_colluding_node"] = {"quarantined": false_flag / TRIALS, "read_ok": ok / TRIALS}
     print(res["C3_false_vote_by_colluding_node"])
+    # C4: the colluding node accuses an honest gateway at deposit with a share it altered
+    import pedersen_vss as vss
+    from framework import deposit_msg
+    framed = 0
+    for r in [pool.pop() for _ in range(TRIALS)]:
+        _, dek = gw.protect(r, *gw.analyse(r)[2:])
+        vc, shares = gw.dealings[r.data_id]
+        i, y, z = shares[0]
+        sig = gw.sign_key.sign(deposit_msg(r.data_id, vc, i, y, z))
+        ev = {"i": i, "y": (y + 1) % vss.N, "z": z, "sig": sig, "vc": vc}      # altered share, old signature
+        framed += any(nd.verify_complaint(r.data_id, ev, gw.sign_pub) for nd in krs.nodes[1:])
+        gw.dealings.pop(r.data_id, None)
+    res["C4_false_complaint_by_colluding_node"] = {"accepted": framed / TRIALS}
+    print(res["C4_false_complaint_by_colluding_node"])
     json.dump(res, open(os.path.join(OUT, "e12_collusion.json"), "w"), indent=1)
 
 

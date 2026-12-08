@@ -1,0 +1,94 @@
+{
+ "experiment": "E14: 3-party ASCON-AEAD128 tag check (MP-SPDZ 0.4.4, 3 parties on one 2-vCPU cloud host, loopback), 96 B associated data, 256 B payload",
+ "notes": "half of each batch corrupted (wrong key, or an AES-GCM body presented as ASCON). Times include preprocessing.",
+ "runs": [
+  {
+   "check": "ascon",
+   "n": 64,
+   "protocol": "malicious-rep-bin",
+   "ad": 96,
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.260714,
+   "wall_s": 0.5428005709999866,
+   "global_MB": 26.6782,
+   "rounds": 984,
+   "honest_pass": 32,
+   "honest_total": 32,
+   "bad_detected": 32,
+   "bad_total": 32,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 4.07365625,
+   "KB_per_record": 416.846875
+  },
+  {
+   "check": "ascon",
+   "n": 256,
+   "protocol": "malicious-rep-bin",
+   "ad": 96,
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.696195,
+   "wall_s": 0.9794494880000002,
+   "global_MB": 106.324,
+   "rounds": 2489,
+   "honest_pass": 128,
+   "honest_total": 128,
+   "bad_detected": 128,
+   "bad_total": 128,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 2.71951171875,
+   "KB_per_record": 415.328125
+  },
+  {
+   "check": "ascon",
+   "n": 1024,
+   "protocol": "malicious-rep-bin",
+   "ad": 96,
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 2.74349,
+   "wall_s": 3.0378542610000068,
+   "global_MB": 424.905,
+   "rounds": 8509,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 2.679189453125,
+   "KB_per_record": 414.9462890625
+  },
+  {
+   "check": "ascon",
+   "n": 1024,
+   "protocol": "replicated-bin",
+   "ad": 96,
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.107817,
+   "wall_s": 0.4103362680000373,
+   "global_MB": 29.1779,
+   "rounds": 481,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.1052900390625,
+   "KB_per_record": 28.49404296875
+  }
+ ]
+}

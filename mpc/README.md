@@ -35,3 +35,23 @@ EOF2
 PATH=$HOME/mpc/env/bin:$PATH make -j4 replicated-bin-party.x malicious-rep-bin-party.x
 ```
 Results on an Apple-silicon Linux VM: `results/journal/e13_mpc_gcm_pc_aarch64.json`.
+
+## ASCON-AEAD128 check
+
+`ascon_tag.mpc` computes the ASCON-AEAD128 tag inside the 3-party computation (initialisation,
+associated data, ciphertext absorption, finalisation; 5 ANDs per S-box column) and reveals one bit per
+record: whether it matches the stored tag. `ascon_ref.py` is a word-for-word Python model of the
+circuit, validated against the official C implementation. All records in a batch must have the same
+associated-data and payload lengths (group records by length).
+```
+python3 mpc/ascon_driver.py 1024 --ad 96 --payload 256 --protocol malicious-rep-bin --bad wrongkey,cipher
+```
+Results: `results/journal/e14_mpc_ascon.json`.
+
+## Phase A: Pedersen-verified key shares
+
+`src/pedersen_vss.py` replaces plain Shamir sharing: the gateway commits to the record key in the
+header (C0 = K*G + r0*H, C1 = a*G + r1*H on secp256k1) and signs every share it deposits; each KRS
+node checks its share against the commitments on deposit. A share off the committed line is caught at
+write time, and the reader identifies a faulty node from its share alone. Results of the write-time,
+faulty-node, collusion and full security benchmarks with Phase A: `results/journal/phaseA/`.
