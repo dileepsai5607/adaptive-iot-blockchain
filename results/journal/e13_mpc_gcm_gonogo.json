@@ -1,0 +1,312 @@
+{
+ "experiment": "E13 go/no-go: 3-party AES-GCM tag check (MP-SPDZ 0.4.4, 3 parties on one 2-vCPU host, loopback network)",
+ "notes": "half the records in each batch are corrupted (wrong key or random body); honest_pass/bad_detected count outcomes. Times include preprocessing.",
+ "runs": [
+  {
+   "n": 1,
+   "protocol": "replicated-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0281825,
+   "wall_s": 0.13682558100003916,
+   "global_MB": 0.019439,
+   "rounds": 213,
+   "clear_check_ms_per_record": 0.47495599994817894,
+   "honest_pass": 1,
+   "honest_total": 1,
+   "bad_detected": 0,
+   "bad_total": 0,
+   "verdicts": [
+    "pass"
+   ],
+   "ms_per_record": 28.182499999999997,
+   "KB_per_record": 19.439
+  },
+  {
+   "n": 1,
+   "protocol": "malicious-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0592742,
+   "wall_s": 0.21794902199997068,
+   "global_MB": 2.74285,
+   "rounds": 219,
+   "clear_check_ms_per_record": 0.8870299999443887,
+   "honest_pass": 1,
+   "honest_total": 1,
+   "bad_detected": 0,
+   "bad_total": 0,
+   "verdicts": [
+    "pass"
+   ],
+   "ms_per_record": 59.2742,
+   "KB_per_record": 2742.85
+  },
+  {
+   "n": 16,
+   "protocol": "replicated-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.029825,
+   "wall_s": 0.16021436200003336,
+   "global_MB": 0.305624,
+   "rounds": 213,
+   "clear_check_ms_per_record": 0.7498930625047251,
+   "honest_pass": 8,
+   "honest_total": 8,
+   "bad_detected": 8,
+   "bad_total": 8,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 1.8640625,
+   "KB_per_record": 19.1015
+  },
+  {
+   "n": 16,
+   "protocol": "malicious-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0987244,
+   "wall_s": 0.23873631999992995,
+   "global_MB": 6.59166,
+   "rounds": 303,
+   "clear_check_ms_per_record": 0.5585864374992866,
+   "honest_pass": 8,
+   "honest_total": 8,
+   "bad_detected": 8,
+   "bad_total": 8,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 6.170275,
+   "KB_per_record": 411.97875
+  },
+  {
+   "n": 64,
+   "protocol": "replicated-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0254043,
+   "wall_s": 0.1715420369999947,
+   "global_MB": 1.22206,
+   "rounds": 213,
+   "clear_check_ms_per_record": 0.44412678124849947,
+   "honest_pass": 32,
+   "honest_total": 32,
+   "bad_detected": 32,
+   "bad_total": 32,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.39694218750000004,
+   "KB_per_record": 19.0946875
+  },
+  {
+   "n": 64,
+   "protocol": "malicious-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.219575,
+   "wall_s": 0.3398784070000147,
+   "global_MB": 18.4592,
+   "rounds": 562,
+   "clear_check_ms_per_record": 0.7223020781239597,
+   "honest_pass": 32,
+   "honest_total": 32,
+   "bad_detected": 32,
+   "bad_total": 32,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 3.430859375,
+   "KB_per_record": 288.425
+  },
+  {
+   "n": 256,
+   "protocol": "replicated-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.030089,
+   "wall_s": 0.15167826599997625,
+   "global_MB": 4.88782,
+   "rounds": 213,
+   "clear_check_ms_per_record": 0.43934373046861097,
+   "honest_pass": 128,
+   "honest_total": 128,
+   "bad_detected": 128,
+   "bad_total": 128,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.11753515625000001,
+   "KB_per_record": 19.093046875
+  },
+  {
+   "n": 256,
+   "protocol": "malicious-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.717404,
+   "wall_s": 0.8492465210000546,
+   "global_MB": 72.8455,
+   "rounds": 1591,
+   "clear_check_ms_per_record": 0.5354956718748305,
+   "honest_pass": 128,
+   "honest_total": 128,
+   "bad_detected": 128,
+   "bad_total": 128,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 2.802359375,
+   "KB_per_record": 284.552734375
+  },
+  {
+   "n": 1024,
+   "protocol": "replicated-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.0773029,
+   "wall_s": 0.19920811599990884,
+   "global_MB": 19.5509,
+   "rounds": 213,
+   "clear_check_ms_per_record": 0.4497301855468372,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 0.07549111328125,
+   "KB_per_record": 19.092675781249998
+  },
+  {
+   "n": 1024,
+   "protocol": "malicious-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 2.91209,
+   "wall_s": 3.1187436459999844,
+   "global_MB": 290.711,
+   "rounds": 5714,
+   "clear_check_ms_per_record": 0.6271598837890302,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 2.843837890625,
+   "KB_per_record": 283.8974609375
+  },
+  {
+   "n": 64,
+   "protocol": "ps-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 2.21763,
+   "wall_s": 2.3827244579999842,
+   "global_MB": 204.987,
+   "rounds": 400,
+   "clear_check_ms_per_record": 0.6533130468753257,
+   "honest_pass": 32,
+   "honest_total": 32,
+   "bad_detected": 32,
+   "bad_total": 32,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 34.65046875,
+   "KB_per_record": 3202.921875
+  },
+  {
+   "n": 1024,
+   "protocol": "ps-rep-bin",
+   "adder": "ks",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 4.42263,
+   "wall_s": 4.579962946000023,
+   "global_MB": 259.552,
+   "rounds": 800,
+   "clear_check_ms_per_record": 0.4726022363281679,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 4.318974609375,
+   "KB_per_record": 253.46875000000003
+  },
+  {
+   "n": 256,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 0.411194,
+   "wall_s": 0.5224854530000584,
+   "global_MB": 30.736,
+   "rounds": 1024,
+   "clear_check_ms_per_record": 0.7293165781248057,
+   "honest_pass": 128,
+   "honest_total": 128,
+   "bad_detected": 128,
+   "bad_total": 128,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 1.6062265625,
+   "KB_per_record": 120.0625
+  },
+  {
+   "n": 1024,
+   "protocol": "malicious-rep-bin",
+   "adder": "ripple",
+   "payload": 256,
+   "lie": null,
+   "mpc_time_s": 1.22025,
+   "wall_s": 1.3568905260000292,
+   "global_MB": 122.56,
+   "rounds": 2760,
+   "clear_check_ms_per_record": 0.6365848837890375,
+   "honest_pass": 512,
+   "honest_total": 512,
+   "bad_detected": 512,
+   "bad_total": 512,
+   "verdicts": [
+    "FAIL",
+    "pass"
+   ],
+   "ms_per_record": 1.191650390625,
+   "KB_per_record": 119.6875
+  }
+ ]
+}

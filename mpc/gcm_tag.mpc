@@ -1,0 +1,122 @@
+# Three KRS nodes jointly compute, for a batch of N records, the AES-GCM values needed to check
+# each record's tag, without reconstructing the data key in the clear.
+#
+# Each record's 256-bit key K is Shamir-shared (degree 1) over Z_n, n = order of secp256k1:
+#   y_i = K + a*i  (mod n),  node i in {1,2,3} holds y_i   (MP-SPDZ players 0,1,2).
+# The computation
+#   - checks that the three shares are collinear: y3 == 2*y2 - y1 (mod n); a node that inputs
+#     something other than its share makes the check fail (abort, no accusation of the gateway);
+#   - reconstructs K = 2*y1 - y2 (mod n) inside the computation;
+#   - computes Hk = AES_K(0^128) (the GHASH key) and M = AES_K(J0), J0 = IV || 0^31 || 1;
+#   - reveals only (consistent, Hk, M). With per-record keys, Hk and M reveal nothing usable
+#     about K or the plaintext: the keystream blocks AES_K(inc32^j(J0)), j >= 1, stay secret.
+# The nodes then compute GHASH over the public AAD and ciphertext and compare the tag.
+# The IV is public; players 0 and 2 both input it and the computation checks they agree.
+#
+# Compile: ./compile.py -B 64 gcm_tag N [ks|ripple]   (N = records per batch; adder type)
+from circuit import Circuit
+import util
+
+N = int(program.args[1]) if len(program.args) > 1 else 1
+W = 259                                   # working width: values < 3n < 2^258, plus a sign bit
+NMOD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+sbN = sbits.get_type(N)
+ZERO, ONES = sbN(0), sbN((1 << N) - 1)
+si64 = sbitintvec.get_type(64)
+
+
+def const_bits(c, w):
+    return [ONES if (c >> i) & 1 else ZERO for i in range(w)]
+
+
+def read_words(player, n_words):
+    """n_words 64-bit words from `player`, least significant first, as LSB-first bit list."""
+    bits = []
+    for _ in range(n_words):
+        bits += si64.get_input_from(player, size=N).v
+    return bits
+
+
+def ext(bits, w):
+    return list(bits) + [ZERO] * (w - len(bits))
+
+
+ADDER = program.args[2] if len(program.args) > 2 else 'ks'
+
+
+def add(a, b, carry=None):
+    """a + b (+ carry) modulo 2^len(a). 'ripple': one AND per bit, depth len(a);
+    'ks': Kogge-Stone parallel prefix, about 2 ANDs per bit per level, depth log2(len(a))."""
+    if ADDER == 'ripple':
+        out, c = [], carry if carry is not None else ZERO
+        for x, y in zip(a, b):
+            t = x ^ c
+            out.append(t ^ y)
+            c = c ^ (t & (y ^ c))
+        return out
+    p0 = [x ^ y for x, y in zip(a, b)]
+    g = [x & y for x, y in zip(a, b)]
+    if carry is not None:
+        g[0] = g[0] ^ (p0[0] & carry)
+    p = list(p0)
+    d, w = 1, len(a)
+    while d < w:
+        g = [g[i] ^ (p[i] & g[i - d]) if i >= d else g[i] for i in range(w)]
+        p = [p[i] & p[i - d] if i >= d else p[i] for i in range(w)]
+        d *= 2
+    c0 = carry if carry is not None else ZERO
+    return [p0[0] ^ c0] + [p0[i] ^ g[i - 1] for i in range(1, w)]
+
+
+def sub(a, b):
+    return add(a, [ONES ^ y for y in b], carry=ONES)
+
+
+def select(cond, x, y):
+    """cond ? x : y, bitwise."""
+    return [yi ^ (cond & (xi ^ yi)) for xi, yi in zip(x, y)]
+
+
+def reduce_mod(t):
+    """t in [0, 3n) -> t mod n, with both subtractions in parallel."""
+    d1 = sub(t, const_bits(NMOD, W))
+    d2 = sub(t, const_bits(2 * NMOD, W))
+    lt_n, lt_2n = d1[W - 1], d2[W - 1]
+    return select(lt_n, t, select(lt_2n, d1, d2))
+
+
+def lin(p, q):
+    """(2*p - q) mod n for p, q in [0, n)."""
+    two_p = [ZERO] + p[:W - 1]
+    n_minus_q = sub(const_bits(NMOD, W), q)
+    return reduce_mod(add(two_p, n_minus_q))
+
+
+def all_equal(a, b):
+    """AND of bitwise equalities, as a balanced tree (depth log2(len(a)))."""
+    acc = [ONES ^ x ^ y for x, y in zip(a, b)]
+    while len(acc) > 1:
+        acc = [acc[i] & acc[i + 1] for i in range(0, len(acc) - 1, 2)] + (acc[-1:] if len(acc) % 2 else [])
+    return acc[0]
+
+
+y1 = ext(read_words(0, 4), W)
+y2 = ext(read_words(1, 4), W)
+y3 = ext(read_words(2, 4), W)
+iv_a = read_words(0, 2)[:96]
+iv_b = read_words(2, 2)[:96]
+
+consistent = all_equal(lin(y2, y1), y3) & all_equal(iv_a, iv_b)
+key = lin(y1, y2)[:256]
+
+aes = Circuit('aes_256')
+key_vec = sbitvec.from_vec(key)
+zero_blk = sbitvec.from_vec([ZERO] * 128)
+j0 = sbitvec.from_vec([ONES] + [ZERO] * 31 + iv_a)      # J0 = IV || 0^31 || 1 (LSB first)
+hk = aes(key_vec, zero_blk)
+m = aes(key_vec, j0)
+
+ok = sbitvec.from_vec([consistent]).elements()
+hk_e, m_e = hk.elements(), m.elements()
+for i in range(N):
+    print_ln('R %s %s %s', ok[i].reveal(), hk_e[i].reveal(), m_e[i].reveal())
