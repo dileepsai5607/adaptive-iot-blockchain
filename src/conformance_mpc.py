@@ -73,7 +73,14 @@ def _run(prog, inputs, port=14100, _attempt=1):
     net = (lambda p: ["-ip", NET_IPFILES[p]]) if NET_IPFILES else (lambda p: ["-h", "localhost", "-pn", str(port)])
     procs = [subprocess.Popen([binary, "-p", str(p), *net(p), *EXTRA, prog], cwd=MPSPDZ,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for p in range(3)]
-    outs = [pr.communicate()[0] for pr in procs]
+    outs = []
+    for pr in procs:                     # a party that dies leaves the others waiting: time out and retry
+        try:
+            outs.append(pr.communicate(timeout=float(os.environ.get("MPC_TIMEOUT", 900)))[0])
+        except subprocess.TimeoutExpired:
+            for q in procs:
+                q.kill()
+            outs.append(pr.communicate()[0] + "\n[timeout]")
     o = outs[0]
     if "Time = " not in o:
         with open(os.path.join(MPSPDZ, "logs", "conformance_fail.txt"), "a") as f:
