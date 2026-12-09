@@ -173,6 +173,87 @@ def check_ascon(items):
     return verdicts, stats
 
 
+
+# ---- Separated nodes: each node builds its own input and runs its own party -----------------
+# The coordinator only plans a batch from public data (and public dummy rows for padding); each
+# node process adds its own shares, writes its own input file and runs its own MP-SPDZ party, and
+# computes the verdicts from the revealed values itself.
+def plan(family, items):
+    """items: public fields only (iv or nonce, aad, ct). Returns a JSON-serialisable plan."""
+    n = _bucket(len(items))
+    if family == "gcm":
+        pad = [{"iv": bytes(12), "aad": b"", "ct": bytes(16)} for _ in range(n - len(items))]
+        prog, maxnf = _compile("gcm_tag", n, "ripple"), None
+    else:
+        maxnf = _bucket(max((len(it["ct"]) - 16) // 16 for it in items), lo=4)
+        pad = [{"nonce": bytes(16), "aad": bytes(32), "ct": bytes(16)} for _ in range(n - len(items))]
+        prog = _compile("ascon_var", n, maxnf)
+    return {"family": family, "prog": prog, "maxnf": maxnf, "n_real": len(items),
+            "batch": [{k: v.hex() for k, v in it.items() if k != "id"} for it in items + pad],
+            "pad_y": [_dummy_shares() for _ in range(n - len(items))]}
+
+
+def _unhex(batch):
+    return [{k: bytes.fromhex(v) for k, v in it.items()} for it in batch]
+
+
+def party_words(pl, p, my_y):
+    """Input words of party p: its own shares of the real records, the public dummy shares, and
+    (players 0 and 2) the public data."""
+    batch = _unhex(pl["batch"])
+    ys = list(my_y) + [d[p] for d in pl["pad_y"]]
+    w = []
+    for j in range(4):
+        for y in ys:
+            w.append((y >> (64 * j)) & M64)
+    if p in (0, 2):
+        if pl["family"] == "gcm":
+            for j in range(2):
+                for it in batch:
+                    w.append((int.from_bytes(it["iv"], "big") >> (64 * j)) & M64)
+        else:
+            pubs = [_ascon_public(it, pl["maxnf"]) for it in batch]
+            for k in range(len(pubs[0])):
+                for pw in pubs:
+                    w.append(pw[k])
+    return w
+
+
+def run_party(prog, p, words, port=14300, ipfile=None):
+    with open(os.path.join(MPSPDZ, "Player-Data", f"Input-P{p}-0"), "w") as f:
+        f.write(" ".join(str(_s64(x)) for x in words) + "\n")
+    binary = os.path.join(MPSPDZ, f"{PROTOCOL}-party.x")
+    net = ["-ip", ipfile] if ipfile else ["-h", "localhost", "-pn", str(port)]
+    pr = subprocess.run([binary, "-p", str(p), *net, "-OF", ".", *EXTRA, prog], cwd=MPSPDZ,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return pr.stdout
+
+
+def verdicts_from(pl, out):
+    batch = _unhex(pl["batch"])[:pl["n_real"]]
+    if pl["family"] == "gcm":
+        rows = [ln.split()[1:] for ln in out.splitlines() if ln.startswith("R ")]
+        if len(rows) < len(batch):
+            return ["abort"] * len(batch)
+        v = []
+        for it, (ok, hk, m) in zip(batch, rows):
+            v.append("abort" if not int(ok, 0) & 1 else
+                     ("pass" if check_tag(int(hk, 0) & M128, int(m, 0) & M128, it["aad"], it["ct"]) else "fail"))
+        return v
+    rows = [ln.split()[1:] for ln in out.splitlines() if ln.startswith("A ")]
+    if len(rows) < len(batch):
+        return ["abort"] * len(batch)
+    return ["abort" if not int(a, 0) & 1 else ("pass" if int(b, 0) & 1 else "fail") for a, b in rows[:len(batch)]]
+
+
+def stats_from(out):
+    try:
+        return {"time_s": float(re.search(r"Time = ([\d.e+-]+) seconds", out).group(1)),
+                "MB": float(re.search(r"Global data sent = ([\d.e+-]+) MB", out).group(1)),
+                "rounds": int(re.search(r"~(\d+) rounds", out).group(1))}
+    except Exception:
+        return {}
+
 if __name__ == "__main__":
     # self-test against real encryptions: honest, wrong key, wrong cipher; varied lengths
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM

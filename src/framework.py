@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import crypto_modes as cm
 import pedersen_vss as vss
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+import share_delivery as sd
 import edge
 import threshold as th
 from chain import Chain, Contract, keccak_sig, load_artifacts
@@ -28,6 +28,8 @@ ROLE_READ = {
 }
 # Non-conformance reason codes
 NC_HEADER, NC_AEAD, NC_KEY, NC_FORMAT, NC_SHARE = 1, 2, 3, 4, 5
+NC_TAMPER = 6          # stored object missing or not the anchored one: blames storage, not the gateway
+SAMPLE_TAG = b"AdaptiveTrust/audit-sample/v1"
 
 
 def b32(s: str) -> bytes:
@@ -91,8 +93,30 @@ class Deployment:
             "AccessDenied": "AccessDenied(bytes32,address,uint8)",
             "TamperDetected": "TamperDetected(bytes32,address,bytes32)",
             "RecordFlagged": "RecordFlagged(bytes32,uint8)",
+            "KeyedCheckAborted": "KeyedCheckAborted(bytes32,address)",
         }.items()}
         self.admin_gas = {}
+
+    @classmethod
+    def attach(cls, chain_url, address, n_krs=3, t_krs=2):
+        """Connect to an already deployed contract (used by a KRS node running in its own process)."""
+        self = cls.__new__(cls)
+        self.chain = Chain(chain_url)
+        self.art = load_artifacts()
+        acc = self.chain.accounts
+        self.owner = acc[0]
+        self.edge_accounts = acc[1:9]
+        self.krs_accounts = [acc[9], acc[17], acc[18]][:n_krs]
+        self.user_accounts = acc[10:17]
+        self.n_krs, self.t_krs = n_krs, t_krs
+        self.c = Contract(self.chain, address, self.art["AdaptiveTrust"]["hashes"])
+        self.topics = {name: keccak_sig(sig) for name, sig in {
+            "DecisionLogged": "DecisionLogged(bytes32,bytes32,bytes32,bytes32)",
+            "AccessGranted": "AccessGranted(bytes32,address,uint256)",
+            "RecordFlagged": "RecordFlagged(bytes32,uint8)",
+        }.items()}
+        self.admin_gas = {}
+        return self
 
     def _tx(self, fn, *a):
         rc = self.c.tx(self.owner, fn, *a)
@@ -130,9 +154,10 @@ class Deployment:
 # --------------------------------------------------------------------------
 class KRSNode:
     """One key-release node. Holds only its Pedersen-verified share of each data key (sealed under
-    its own master key) and its share of the Paillier decryption exponent. It checks every share
-    against the record's commitments on deposit, verifies every on-chain grant independently and
-    honours each grant once."""
+    its own master key) and its share of the Paillier decryption exponent. It receives its share
+    inside the gateway's delivery bundle (encrypted to its delivery key, bundle hash anchored in
+    the record header), checks it against the record's commitments, verifies every on-chain grant
+    independently and honours each grant once."""
 
     def __init__(self, idx, account, dep: Deployment, phe_share_fn, storage):
         self.idx, self.acct, self.dep = idx, account, dep
@@ -144,40 +169,50 @@ class KRSNode:
         self.storage = storage   # read access to off-chain storage, for evidence checks
         self.checked = {}        # data_id -> None (passed) or reason code of the write-time check
         self.colluding = False   # test hook: a node colluding with a gateway never votes
-        self.dealt = {}          # data_id -> commitments the gateway dealt against
-        self.complaints = {}     # data_id -> this node's signed evidence of an inconsistent share
-        self.peer_complaints = {}  # data_id -> verified evidence from another node
+        self.enc = sd.NodeKey()  # delivery key: the gateway encrypts this node's shares to it
+        self.bundles = {}        # data_id -> delivery bundle as received
+        self.dealt = {}          # data_id -> (commitments, SHA-256 of the bundle) received
+        self.complaints = {}     # data_id -> this node's proof that its entry is bad
+        self.peer_complaints = {}  # data_id -> {node index: complaint verified by this node}
 
-    def deposit(self, data_id, vc, share, sig, gw_pub):
-        """Phase A: accept a share only if it is signed by the gateway and lies on the committed
-        line. An inconsistent share is kept as signed evidence and leads to a vote once the record
-        is anchored (the contract accepts votes only for anchored records)."""
-        x, y, z = share
-        gw_pub.verify(sig, deposit_msg(data_id, vc, x, y, z))
-        ok = vss.verify_share(vc, x, y, z)
-        n = os.urandom(12)
-        self.vault[data_id] = (x, n + AESGCM(self.master).encrypt(n, y.to_bytes(32, "big") + z.to_bytes(32, "big"),
-                                                                  data_id))
-        self.dealt[data_id] = vc
-        if not ok:
-            self.complaints[data_id] = {"i": x, "y": y, "z": z, "sig": sig, "vc": vc}
-        return ok
+    def receive(self, data_id, vc, bundle):
+        """Phase A: take this node's entry from the delivery bundle, decrypt it and check the share
+        against the commitments. A bad entry yields a complaint that any peer can verify (the
+        decryption secret with a proof of its correctness)."""
+        self.bundles[data_id] = bundle
+        self.dealt[data_id] = (vc, sha256(bundle))
+        es = sd.entries(bundle)
+        if es is None:
+            return False                        # malformed bundle: every node sees it
+        entry = es[self.idx - 1]
+        yz, _ = sd.open_entry(self.enc, entry, data_id, vc, self.idx)
+        if yz is not None and vss.verify_share(vc, self.idx, *yz):
+            y, z = yz
+            n = os.urandom(12)
+            self.vault[data_id] = (self.idx, n + AESGCM(self.master).encrypt(
+                n, y.to_bytes(32, "big") + z.to_bytes(32, "big"), data_id))
+            return True
+        ev = sd.complaint(self.enc, entry)
+        if ev is not None:
+            self.complaints[data_id] = ev
+        return False
 
     def _share(self, data_id):
         x, blob = self.vault[data_id]
         raw = AESGCM(self.master).decrypt(blob[:12], blob[12:], data_id)
         return x, int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")
 
-    def verify_complaint(self, data_id, ev, gw_pub):
-        """Another node's complaint: the gateway's signed share that is off the committed line.
-        Accepted only if the signature holds and the share really fails the check."""
-        try:
-            gw_pub.verify(ev["sig"], deposit_msg(data_id, ev["vc"], ev["i"], ev["y"], ev["z"]))
-        except Exception:
+    def verify_complaint(self, data_id, from_idx, ev, from_pub):
+        """Another node's complaint about its entry in the bundle this node holds. Accepted only if
+        the decryption secret is proven correct and the entry then fails to give a share on the
+        committed line."""
+        bundle, dealt = self.bundles.get(data_id), self.dealt.get(data_id)
+        es = sd.entries(bundle) if bundle else None
+        if es is None:
             return False
-        if vss.verify_share(ev["vc"], ev["i"], ev["y"], ev["z"]):
+        if not sd.complaint_holds(from_pub, es[from_idx - 1], ev, data_id, dealt[0], from_idx):
             return False
-        self.peer_complaints[data_id] = ev
+        self.peer_complaints.setdefault(data_id, {})[from_idx] = ev
         return True
 
     def _check_grant(self, data_id, user, tx_hash):
@@ -200,9 +235,11 @@ class KRSNode:
             return None
         # A node releases nothing for a record that fails its own keyless check; if the check has
         # not run yet (the request arrived before the node processed the anchor), run it now.
-        if self.checked.get(data_id, "unchecked") == "unchecked":
-            self.write_check(data_id)
         svc = getattr(self, "service", None)
+        if self.checked.get(data_id, "unchecked") == "unchecked":
+            if svc is not None:
+                svc.sync(data_id)
+            self.write_check(data_id)
         if self.checked[data_id] is None and svc is not None and svc.keyed_enabled and data_id not in svc.keyed:
             svc.keyed_check([data_id])
         if self.checked[data_id] is not None:
@@ -236,9 +273,9 @@ class KRSNode:
         try:
             ref, blob = self.storage(data_id)
         except Exception:
-            return self._wc_vote(data_id, NC_FORMAT, vote)          # anchored object missing
+            return self._wc_vote(data_id, NC_TAMPER, vote)          # anchored object missing
         if sha256(ref.encode()) != rec["ref"] or sha256(blob, ref.encode()) != rec["H"]:
-            return self._wc_vote(data_id, NC_FORMAT, vote)          # stored object is not the anchored one
+            return self._wc_vote(data_id, NC_TAMPER, vote)          # stored object is not the anchored one
         try:
             env = json.loads(blob)
             h = env["h"]
@@ -252,11 +289,16 @@ class KRSNode:
         if E == cm.NONE:
             self.checked[data_id] = None
             return None
-        vc = h.get("vc")
-        if not isinstance(vc, str) or self.dealt.get(data_id) is None or vc != self.dealt[data_id].hex():
-            return self._wc_vote(data_id, NC_SHARE, vote)          # header commits to a key not dealt to us
-        if data_id in self.complaints or data_id in self.peer_complaints:
-            return self._wc_vote(data_id, NC_SHARE, vote)          # gateway dealt an off-line share
+        vc, dh, dealt = h.get("vc"), h.get("dh"), self.dealt.get(data_id)
+        if not isinstance(vc, str) or not isinstance(dh, str) or dealt is None \
+                or vc != dealt[0].hex() or dh != dealt[1].hex():
+            return self._wc_vote(data_id, NC_SHARE, vote)          # no bundle matching the anchored header
+        es = sd.entries(self.bundles[data_id])
+        if es is None or any(sd.complaint_holds(nd.enc.P, es[k], None, data_id, dealt[0], k + 1)
+                             for k, nd in enumerate(self.service.nodes)):
+            return self._wc_vote(data_id, NC_SHARE, vote)          # malformed bundle or entry
+        if data_id in self.complaints or self.peer_complaints.get(data_id):
+            return self._wc_vote(data_id, NC_SHARE, vote)          # a node's entry is provably bad
         ok = True
         ok &= len(nonce) == (16 if E == cm.ASCON else 12) and len(ct) >= 16 + 2
         ok &= not looks_plaintext(ct)
@@ -333,6 +375,9 @@ class KeyReleaseService:
         self.keyed_enabled = True      # Phase B: keyed write-time check by 3-party computation
         self.keyed = {}                # data_id -> 'pass' | 'fail' | 'abort'
         self.keyed_stats = []          # per batch: family, n, time_s, MB, rounds
+        self.sampling = None           # None: check every record at write time; else {floor class: p}
+        self._beacon = {}              # data_id -> hash of the block that anchored the record
+        self._floor = {}               # device type -> on-chain floor class
 
     def keyed_check(self, data_ids):
         """Phase B: the nodes jointly check, without reconstructing any key, that each record's
@@ -381,22 +426,78 @@ class KeyReleaseService:
                 for nd in self.nodes:
                     nd.checked[d] = NC_AEAD
                     nd._wc_vote(d, NC_AEAD, True)
+            elif v == "abort":
+                for nd in self.nodes:               # recorded on-chain; the record keeps the read-time check
+                    if not nd.colluding:
+                        nd.dep.c.tx(nd.acct, "reportCheckAbort", d)
         return out
+
+    # ---- risk-based audit sampling ------------------------------------------------------------
+    def beacon(self, data_id):
+        """Hash of the block that anchored the record. It is fixed only after the gateway has
+        committed the record, so the gateway cannot know at write time whether it will be sampled
+        (gateways are not block producers). Every node reads the same value from the chain."""
+        if data_id not in self._beacon:
+            logs = self.dep.chain.rpc("eth_getLogs", [{"address": self.dep.c.address, "fromBlock": "earliest",
+                                                       "topics": [self.dep.topics["DecisionLogged"], "0x" + data_id.hex()]}])
+            if not logs:
+                return None
+            self._beacon[data_id] = bytes.fromhex(logs[0]["blockHash"][2:])
+        return self._beacon[data_id]
+
+    def floor_class(self, data_id):
+        """The on-chain floor class of the record's device type (not the class the gateway declared)."""
+        dev = self.dep.record(data_id)["dev"]
+        dtype = self.dep.c.view("devices", dev)[0]
+        if dtype not in self._floor:
+            self._floor[dtype] = int.from_bytes(self.dep.c.view("minClass", dtype)[0], "big")
+        return self._floor[dtype]
+
+    def selected(self, data_id):
+        if self.sampling is None:
+            return True
+        b = self.beacon(data_id)
+        if b is None:
+            return False
+        u = int.from_bytes(sha256(SAMPLE_TAG, b, data_id)[:8], "big") / 2 ** 64
+        return u < self.sampling[self.floor_class(data_id)]
+
+    def on_anchor(self, data_ids):
+        """Write-time processing of newly anchored records: every node runs the keyless check on each
+        record, and the keyed three-party check runs on the records selected for audit. Records not
+        selected are checked by the release gate when first read."""
+        for d in data_ids:
+            self.write_check(d)
+        sel = [d for d in data_ids if self.selected(d)]
+        verdicts = self.keyed_check(sel) if (sel and self.keyed_enabled) else {}
+        return sel, verdicts
+
+    # ---- share delivery ----------------------------------------------------------------------
+    def sync(self, data_id):
+        """A node without the bundle gets it from a peer that has it (a colluding node refuses);
+        complaints about bad entries are then verified by every other node."""
+        have = [nd for nd in self.nodes if data_id in nd.bundles and not nd.colluding and nd.online]
+        for nd in self.nodes:
+            if data_id not in nd.bundles and have and nd.online:
+                src = have[0]
+                nd.receive(data_id, src.dealt[data_id][0], src.bundles[data_id])
+        for nd in self.nodes:
+            if data_id in nd.complaints and not nd.colluding:
+                for other in self.nodes:
+                    if other is not nd:
+                        other.verify_complaint(data_id, nd.idx, nd.complaints[data_id], nd.enc.P)
 
     def write_check(self, data_id, vote=True):
         """Every node checks the newly anchored record; returns the reasons found."""
+        self.sync(data_id)
         return [nd.write_check(data_id, vote) for nd in self.nodes if nd.online]
 
-    def deposit(self, data_id, vc, signed_shares, gw_pub):
-        """Each node receives and checks its own share; a node holding an inconsistent share
-        publishes it (signed by the gateway) and the other nodes verify the complaint."""
-        oks = [node.deposit(data_id, vc, share, sig, gw_pub)
-               for node, (share, sig) in zip(self.nodes, signed_shares)]
-        for node in self.nodes:
-            if data_id in node.complaints:
-                for other in self.nodes:
-                    if other is not node:
-                        other.verify_complaint(data_id, node.complaints[data_id], gw_pub)
+    def deposit(self, data_id, vc, bundle, recipients=None):
+        """The gateway hands the delivery bundle to the nodes (all of them unless `recipients`
+        says otherwise); each node takes and checks its own entry."""
+        rec = self.nodes if recipients is None else recipients
+        oks = [nd.receive(data_id, vc, bundle) for nd in rec]
+        self.sync(data_id)
         return oks
 
     def release(self, data_id, user, user_pub, tx_hash, phe_values=None):
@@ -437,9 +538,7 @@ class Gateway:
         self.dep, self.acct, self.krs = dep, account, krs
         self.phe_pub = phe_pub
         self.mask_master = os.urandom(32)
-        self.sign_key = Ed25519PrivateKey.generate()      # signs key-share deposits (Phase A evidence)
-        self.sign_pub = self.sign_key.public_key()
-        self.dealings = {}                                 # data_id -> (vc, shares), until deposited
+        self.dealings = {}                                 # data_id -> (vc, delivery bundle), until deposited
         self.mask_epoch_s = 86400          # masking key rotates daily: tokens link only within one epoch
         self.sql, self.ipfs = sql, ipfs
         self.ipfs_threshold = ipfs_threshold
@@ -464,7 +563,8 @@ class Gateway:
 
     # ---- Protection
     def protect(self, r: edge.Record, C: int, E: int, header_override=None, encrypt_as=None,
-                store_plaintext=False, disguise=False, commit_other_key=False):
+                store_plaintext=False, disguise=False, commit_other_key=False, inconsistent=False,
+                garble_share=()):
         """header_override / encrypt_as / store_plaintext are used only by the
         non-conformance experiments to emulate a misbehaving gateway."""
         prof = edge.PROFILES[r.dtype]
@@ -494,8 +594,12 @@ class Gateway:
             # commit_other_key: the header commits to (and the nodes receive) a key other than the
             # one used to encrypt; Phase A cannot see this, the tag check or the first read does.
             vc, shares = vss.deal(vss.new_key() if commit_other_key else k)
-            self.dealings[r.data_id] = (vc, shares)
+            if inconsistent:                 # shares of a key other than the committed one
+                shares = vss.deal(vss.new_key())[1]
+            bundle = sd.make_bundle([nd.enc.P for nd in self.krs.nodes], r.data_id, vc, shares, garble_share)
+            self.dealings[r.data_id] = (vc, bundle)
             header["vc"] = vc.hex()
+            header["dh"] = sha256(bundle).hex()     # binds the delivery bundle to the anchored record
         if header_override:
             header.update(header_override)
         aad = sha256(canon(header))          # the header is bound as associated data through its hash
@@ -531,27 +635,27 @@ class Gateway:
         accepted = any(lg["topics"][0] == self.dep.topics["DecisionLogged"] for lg in rc["logs"])
         return accepted, int(rc["gasUsed"], 16)
 
-    def deposit(self, data_id, inconsistent=False):
-        """Deal the record key's Pedersen shares to the KRS nodes, each signed. `inconsistent`
-        emulates a gateway that deposits shares of another key than the one it committed to."""
-        vc, shares = self.dealings.pop(data_id)
-        if inconsistent:
-            shares = vss.deal(vss.new_key())[1]
-        signed = [(sh, self.sign_key.sign(deposit_msg(data_id, vc, *sh))) for sh in shares]
-        return self.krs.deposit(data_id, vc, signed, self.sign_pub)
+    def deposit(self, data_id, withhold=()):
+        """Hand the delivery bundle to the KRS nodes. `withhold` lists node indices the gateway
+        does not deliver to (test hook)."""
+        vc, bundle = self.dealings.pop(data_id)
+        rec = [nd for nd in self.krs.nodes if nd.idx not in withhold]
+        return self.krs.deposit(data_id, vc, bundle, rec)
 
-    def ingest(self, r: edge.Record, override=None, deposit_key=None, **misbehave):
+    def ingest(self, r: edge.Record, override=None, deposit_key=None, withhold=(), **misbehave):
         """Full write path. `override=(C, E)` and `misbehave` emulate a malicious gateway."""
         tm = Timer()
         t_start = time.perf_counter()
         S, R, C, E = tm.run("edge_analysis", self.analyse, r)
         if override:
             C, E = override
+        if deposit_key is not None:
+            misbehave["inconsistent"] = True
         env, dek = tm.run("encrypt", self.protect, r, C, E, **misbehave)
         ref = tm.run("store", self.store, env)
         h = tm.run("hash", sha256, env, ref.encode())
         if dek is not None:
-            tm.run("key_deposit", self.deposit, r.data_id, deposit_key is not None)
+            tm.run("key_deposit", self.deposit, r.data_id, withhold)
         self.util.add(t_start, time.perf_counter())
         accepted, gas = tm.run("chain_anchor", self.anchor, r, C, E, h, ref)
         if accepted:

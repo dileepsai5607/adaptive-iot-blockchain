@@ -65,7 +65,7 @@ def main():
 
     # (2) misdeclaration attacks: keyless check per record, keyed check per batch, then a read
     used = {r.data_id for r in recs}
-    pool = [r for r in edge.generate(TRIALS * 80, seed=2001) if r.dtype in ("icu_monitor", "wearable_daily")
+    pool = [r for r in edge.generate(TRIALS * 110, seed=2001) if r.dtype in ("icu_monitor", "wearable_daily")
             and r.data_id not in used]
     pool = list({r.data_id: r for r in pool}.values())
     att = {}
@@ -74,7 +74,9 @@ def main():
                      ("wrong_cipher_under_claim", dict(encrypt_as=cm.ASCON)),
                      ("wrong_cipher_disguised_framing", dict(encrypt_as=cm.ASCON, disguise=True)),
                      ("wrong_key_deposited", "WRONGKEY"),
-                     ("other_key_committed", dict(commit_other_key=True))):
+                     ("other_key_committed", dict(commit_other_key=True)),
+                     ("bundle_withheld_from_one_node_other_key", dict(withhold=(2,), commit_other_key=True)),
+                     ("garbled_share_entry", dict(garble_share=(3,)))):
         batch = [pool.pop() for _ in range(TRIALS)]
         keyless = 0
         for r in batch:

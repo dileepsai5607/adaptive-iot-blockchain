@@ -2,6 +2,8 @@
 C1: the gateway stores plaintext under an AES claim; the colluding node never votes.
 C2: the gateway deposits a wrong key; the colluding node ignores the reader's evidence.
 C3: the colluding node votes to quarantine conformant records of an honest gateway.
+C4: the colluding node files false complaints about its share delivery.
+C5: the gateway delivers shares only to the colluding node and encrypts under another key.
 In C1 and C2 the two honest nodes must still quarantine the record; in C3 no record may be
 quarantined and reads must still succeed."""
 import json
@@ -52,20 +54,24 @@ def main():
         ok += doctor.retrieve(r.data_id)[0] == "OK"
     res["C3_false_vote_by_colluding_node"] = {"quarantined": false_flag / TRIALS, "read_ok": ok / TRIALS}
     print(res["C3_false_vote_by_colluding_node"])
-    # C4: the colluding node accuses an honest gateway at deposit with a share it altered
-    import pedersen_vss as vss
-    from framework import deposit_msg
+    # C4: the colluding node accuses an honest gateway: once with the true decryption secret of
+    # its (valid) entry, once with a forged secret. Peers must reject both.
+    import share_delivery as sd
     framed = 0
-    for r in [pool.pop() for _ in range(TRIALS)]:
-        _, dek = gw.protect(r, *gw.analyse(r)[2:])
-        vc, shares = gw.dealings[r.data_id]
-        i, y, z = shares[0]
-        sig = gw.sign_key.sign(deposit_msg(r.data_id, vc, i, y, z))
-        ev = {"i": i, "y": (y + 1) % vss.N, "z": z, "sig": sig, "vc": vc}      # altered share, old signature
-        framed += any(nd.verify_complaint(r.data_id, ev, gw.sign_pub) for nd in krs.nodes[1:])
-        gw.dealings.pop(r.data_id, None)
+    for k, r in enumerate([pool.pop() for _ in range(TRIALS)]):
+        assert gw.ingest(r)["accepted"]
+        entry = sd.entries(colluder.bundles[r.data_id])[colluder.idx - 1]
+        ev = sd.complaint(colluder.enc, entry)
+        if k % 2:
+            ev = dict(ev, S=krs.nodes[2].enc.P.format(compressed=True))      # forged secret
+        framed += any(nd.verify_complaint(r.data_id, colluder.idx, ev, colluder.enc.P) for nd in krs.nodes[1:])
+        krs.write_check(r.data_id)
+        framed += dep.record(r.data_id)["status"] != 0
     res["C4_false_complaint_by_colluding_node"] = {"accepted": framed / TRIALS}
     print(res["C4_false_complaint_by_colluding_node"])
+    # C5: the gateway hands the bundle only to the colluding node and encrypts under a key other than
+    # the committed one; the honest nodes have no share and cannot get one from the colluder.
+    run("C5_bundle_only_to_colluding_node", dict(withhold=(2, 3), commit_other_key=True))
     json.dump(res, open(os.path.join(OUT, "e12_collusion.json"), "w"), indent=1)
 
 

@@ -17,14 +17,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 import crypto_modes as cm  # noqa: E402
 import edge  # noqa: E402
-from framework import Gateway, deposit_msg, sha256  # noqa: E402
+from framework import Gateway, sha256  # noqa: E402
+import share_delivery as sd  # noqa: E402
 from storage import SQLStore  # noqa: E402
 
 N = int(os.environ.get("N_GW", 2000))
 
 
+class _Node:
+    def __init__(self):
+        self.enc = sd.NodeKey()
+
+
 class _NoKRS:
-    pass
+    nodes = [_Node() for _ in range(3)]
 
 
 def main(label):
@@ -40,14 +46,13 @@ def main(label):
         env, dek = gw.protect(r, C, E)
         t2 = time.perf_counter()
         if dek is not None:
-            vc, shares = gw.dealings.pop(r.data_id)
-            sigs = [gw.sign_key.sign(deposit_msg(r.data_id, vc, *sh)) for sh in shares]
+            gw.dealings.pop(r.data_id)        # Pedersen dealing and the delivery bundle are built in protect
         t3 = time.perf_counter()
         ref = gw.store(env)
         sha256(env, ref.encode())
         t4 = time.perf_counter()
         per.setdefault(cm.MODE_NAMES[E], []).append({"analyse": (t1 - t0) * 1e3, "protect": (t2 - t1) * 1e3,
-                                                      "deposit_sign": (t3 - t2) * 1e3, "store_hash": (t4 - t3) * 1e3,
+                                                      "store_hash": (t4 - t3) * 1e3,
                                                       "total": (t4 - t0) * 1e3, "bytes": len(env)})
     out = {"label": label, "n": N, "cpus": len(os.sched_getaffinity(0)),
            "openssl_ia32cap": os.environ.get("OPENSSL_ia32cap", ""), "modes": {}}

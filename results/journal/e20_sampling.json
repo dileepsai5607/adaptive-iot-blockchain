@@ -1,0 +1,48 @@
+{
+ "target": {
+  "High": 0.2,
+  "Medium": 0.1,
+  "Low": 0.05
+ },
+ "mpc_protocol": "malicious-rep-bin",
+ "honest": {
+  "records": 2000,
+  "encrypted_by_floor": {
+   "Low": 300,
+   "Medium": 614,
+   "High": 618
+  },
+  "sampled_by_floor": {
+   "Low": 16,
+   "Medium": 58,
+   "High": 101
+  },
+  "rate_by_floor": {
+   "Low": 0.05333333333333334,
+   "Medium": 0.09446254071661238,
+   "High": 0.1634304207119741
+  },
+  "keyed_checked": 175,
+  "keyed_false_positives": 0,
+  "selection_ms": {
+   "mean": 3.155596943000262,
+   "median": 3.1229424999708044
+  }
+ },
+ "attack": {
+  "High_floor_AES": {
+   "trials": 200,
+   "target_p": 0.2,
+   "caught_at_write": 0.185,
+   "blocked_at_first_read_or_earlier": 1.0,
+   "served_to_reader": 0.0
+  },
+  "Low_floor_ASCON": {
+   "trials": 200,
+   "target_p": 0.05,
+   "caught_at_write": 0.035,
+   "blocked_at_first_read_or_earlier": 1.0,
+   "served_to_reader": 0.0
+  }
+ }
+}

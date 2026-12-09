@@ -1,0 +1,57 @@
+{
+ "node_pids": [
+  20654,
+  20665,
+  20676
+ ],
+ "coordinator_pid": 20599,
+ "honest": {
+  "records": 300,
+  "keyless_flags": 0,
+  "keyed_checked": 242,
+  "keyed_not_pass": 0,
+  "nodes_agree": true,
+  "keyless_ms_per_record_all_nodes": 2.249408543333402,
+  "keyed_batches": [
+   {
+    "family": "gcm",
+    "n": 207,
+    "time_s": 0.277699,
+    "MB": 30.736,
+    "rounds": 1024
+   },
+   {
+    "family": "ascon",
+    "n": 35,
+    "time_s": 0.153083,
+    "MB": 12.5773,
+    "rounds": 596
+   }
+  ],
+  "reads_ok": 100,
+  "reads": 100,
+  "read_release_ms_median": 3.487894499983213
+ },
+ "attacks": {
+  "other_key_committed": {
+   "trials": 50,
+   "flagged_at_write": 1.0,
+   "served": 0.0
+  },
+  "wrong_cipher_disguised_framing": {
+   "trials": 50,
+   "flagged_at_write": 1.0,
+   "served": 0.0
+  },
+  "wrong_key_deposited": {
+   "trials": 50,
+   "flagged_at_write": 1.0,
+   "served": 0.0
+  },
+  "bundle_withheld_from_one_node_other_key": {
+   "trials": 50,
+   "flagged_at_write": 1.0,
+   "served": 0.0
+  }
+ }
+}

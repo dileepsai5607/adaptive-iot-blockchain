@@ -32,7 +32,7 @@ contract AdaptiveTrust {
         uint8 class_;
         uint8 mode;
         bool exists;
-        uint8 status;      // 0 = ok, 1 = flagged non-conformant (fits in the same slot)
+        uint8 status;      // 0 = ok, 1 = flagged non-conformant (gateway), 2 = flagged: stored object missing or altered
     }
 
     mapping(address => bool) public edgeNodes;        // gateways allowed to log
@@ -48,6 +48,9 @@ contract AdaptiveTrust {
     uint8 public krsThreshold;
     mapping(bytes32 => uint8) public ncVotes;
     mapping(bytes32 => mapping(address => bool)) public ncVoted;
+    mapping(bytes32 => mapping(uint8 => uint8)) public ncVotesFor;   // dataId => reason => votes
+    mapping(bytes32 => mapping(address => bool)) public abortReported;
+    mapping(bytes32 => uint8) public abortReports;
 
     event PolicyUpdated(uint32 version);
     event PolicyValidated(bytes32 indexed dataId, uint8 class_, uint8 mode);
@@ -59,6 +62,7 @@ contract AdaptiveTrust {
     event NonConformanceReported(bytes32 indexed dataId, address indexed reporter, uint8 reason);
     event NonConformanceVote(bytes32 indexed dataId, address indexed krsNode, uint8 reason);
     event RecordFlagged(bytes32 indexed dataId, uint8 reason);
+    event KeyedCheckAborted(bytes32 indexed dataId, address indexed krsNode);
 
     // Rejection reasons
     uint8 constant R_UNKNOWN_DEVICE = 1;
@@ -69,6 +73,9 @@ contract AdaptiveTrust {
     uint8 constant R_NO_PERMISSION = 6;
     uint8 constant R_NO_RECORD = 7;
     uint8 constant R_NONCONFORMANT = 8;
+
+    // Non-conformance reason that blames storage, not the gateway
+    uint8 constant NC_TAMPER = 6;
 
     uint256 private requestCounter;
 
@@ -109,10 +116,24 @@ contract AdaptiveTrust {
         ncVoted[dataId][msg.sender] = true;
         ncVotes[dataId] += 1;
         emit NonConformanceVote(dataId, msg.sender, reason);
-        if (ncVotes[dataId] >= krsThreshold) {
-            r.status = 1;
+        // Votes are counted per reason, so a single node cannot decide which reason a record is
+        // flagged for: the reason must itself reach the threshold.
+        ncVotesFor[dataId][reason] += 1;
+        if (ncVotesFor[dataId][reason] >= krsThreshold) {
+            r.status = reason == NC_TAMPER ? 2 : 1;
             emit RecordFlagged(dataId, reason);
         }
+    }
+
+    /// @notice A KRS node records that the keyed (three-party) check of a record aborted, so that
+    ///         records left to the read-time check, and the node set responsible, are visible on-chain.
+    function reportCheckAbort(bytes32 dataId) external {
+        require(krsNodes[msg.sender], "krs");
+        require(records[dataId].exists, "record");
+        if (abortReported[dataId][msg.sender]) return;
+        abortReported[dataId][msg.sender] = true;
+        abortReports[dataId] += 1;
+        emit KeyedCheckAborted(dataId, msg.sender);
     }
     function _bump() internal { policyVersion += 1; emit PolicyUpdated(policyVersion); }
 
