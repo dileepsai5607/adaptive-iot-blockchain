@@ -1,0 +1,5 @@
+C1_plaintext_colluding_node_silent {'quarantined': 1.0, 'denied_after': 1.0}
+C2_wrong_key_colluding_node_silent {'quarantined': 1.0, 'denied_after': 1.0}
+{'quarantined': 0.0, 'read_ok': 1.0}
+{'accepted': 0.0}
+C5_bundle_only_to_colluding_node {'quarantined': 1.0, 'denied_after': 1.0}

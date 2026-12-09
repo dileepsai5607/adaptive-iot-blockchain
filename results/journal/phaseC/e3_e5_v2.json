@@ -1,0 +1,170 @@
+{
+ "deploy_gas": 1446765,
+ "krs_overhead_threshold": {
+  "ASCON-128": {
+   "key_release": {
+    "n": 60,
+    "mean": 233.3075995833345,
+    "median": 228.7304895000375,
+    "p95": 262.45404300004793
+   },
+   "key_combine": {
+    "n": 60,
+    "mean": 0.47263910000007553,
+    "median": 0.4316934999337718,
+    "p95": 0.6449350000821141
+   },
+   "decrypt": {
+    "n": 60,
+    "mean": 0.08983843333491374,
+    "median": 0.0821105000454736,
+    "p95": 0.14159700003801845
+   }
+  },
+  "AES-GCM": {
+   "key_release": {
+    "n": 60,
+    "mean": 176.0268434000011,
+    "median": 170.95549399999754,
+    "p95": 230.38231800001086
+   },
+   "key_combine": {
+    "n": 60,
+    "mean": 0.5021297333333526,
+    "median": 0.4634349999719234,
+    "p95": 0.6886890000714629
+   },
+   "decrypt": {
+    "n": 60,
+    "mean": 0.07489280000451497,
+    "median": 0.054464000015741476,
+    "p95": 0.13522200003990292
+   }
+  },
+  "AES+PHE": {
+   "key_release": {
+    "n": 60,
+    "mean": 240.02319993332625,
+    "median": 237.98267050000277,
+    "p95": 269.0253069999926
+   },
+   "key_combine": {
+    "n": 60,
+    "mean": 0.5862840500052849,
+    "median": 0.5637515000103122,
+    "p95": 0.7703439999886541
+   },
+   "decrypt": {
+    "n": 60,
+    "mean": 3.8229924833312148,
+    "median": 3.643417999967369,
+    "p95": 4.807476999985738
+   }
+  }
+ },
+ "e5_security": {
+  "A2_unregistered": 1.0,
+  "A2_nurse_wrong_role": 1.0,
+  "A2_analyst_icu": 1.0,
+  "control_doctor_ok": 1.0,
+  "A4_replayed_grant": 1.0,
+  "A4_stolen_grant": 1.0,
+  "KRS_single_share_useless": 1.0,
+  "KRS_one_node_offline_served": 1.0,
+  "KRS_two_nodes_offline_refused": 1.0,
+  "A1_ciphertext_bitflip": 1.0,
+  "A1_metadata_edit": 1.0,
+  "A1_open_data_edit": 1.0,
+  "A1_index_substitution": 1.0,
+  "A1_forged_ipfs_object": 1.0,
+  "A3_icu_as_low_none": 1.0,
+  "A3_icu_high_with_mask": 1.0,
+  "A3_meter_as_low_ascon": 1.0,
+  "A3_duplicate_id": 1.0,
+  "A3_unknown_device": 1.0,
+  "A3_non_gateway_reverted": 1.0,
+  "nonconformance": {
+   "A3_plaintext_under_AES_claim": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_header_mismatch": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_wrong_cipher_under_claim": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_wrong_key_deposited": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_other_key_committed": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   }
+  }
+ },
+ "e3_gas": {
+  "deploy_AdaptiveTrust": 1446765,
+  "admin_setEdgeNode": 46400,
+  "admin_setKrsNode": 46420,
+  "admin_setKrsThreshold": 45843,
+  "admin_setMinClass": 31198,
+  "admin_setAllowedModes": 50767,
+  "admin_setRoleCanRead": 46726,
+  "admin_registerDevice": 68995,
+  "admin_registerUser": 46412,
+  "logDecision_accepted": {
+   "n": 1500,
+   "mean": 131645.288,
+   "median": 131646.0,
+   "p95": 131658
+  },
+  "logDecision_rejected": {
+   "n": 100,
+   "mean": 30412.12,
+   "median": 30415.0,
+   "p95": 30427
+  },
+  "requestAccess_granted": 42866,
+  "requestAccess_denied": 25965,
+  "reportTamper": 28666,
+  "reportNonConformance": 28318,
+  "voteNonConformance_first": 98419,
+  "voteNonConformance_flagging": 68759,
+  "deploy_BareAnchor": 275500,
+  "deploy_AnchorACL": 456967,
+  "deploy_NaiveTrust": 676465,
+  "baseline_bare_anchor": {
+   "n": 300,
+   "mean": 93542.64,
+   "median": 93547.0,
+   "p95": 93547
+  },
+  "baseline_acl_anchor": {
+   "n": 300,
+   "mean": 116263.04,
+   "median": 116268.0,
+   "p95": 116268
+  },
+  "baseline_acl_requestAccess": {
+   "n": 35,
+   "mean": 38220.857142857145,
+   "median": 37734,
+   "p95": 37734
+  },
+  "baseline_naive_two_tx": {
+   "n": 300,
+   "mean": 191662.12,
+   "median": 191683.0,
+   "p95": 191695
+  }
+ }
+}

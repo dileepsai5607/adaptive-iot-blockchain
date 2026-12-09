@@ -91,7 +91,7 @@ def main():
         t3 = time.perf_counter()
         h = sha256(env, ref.encode())
         if dek is not None:
-            gw.deposit(r.data_id)                # Pedersen-verified shares, sealed at 3 KRS nodes
+            gw.deposit(r.data_id)                # delivery bundle to the 3 KRS nodes (each opens its own share)
         t4 = time.perf_counter()
         t4h = t4
         txh = dep.chain.submit(gw.acct, dep.c.address,
@@ -125,6 +125,24 @@ def main():
     print("write", {m: (round(v["critical_path"]["median"], 3), round(v["anchor_inclusion"]["median"], 1))
                     for m, v in e2w.items()}, "accepted", out["write_accepted"], flush=True)
 
+    # ------------------- write-time checks of the anchored records -------------------
+    # keyless check at every node per record, then the keyed three-party check in batches
+    ids = [r.data_id for r in recs]
+    krs.keyed_stats.clear()
+    t0 = time.perf_counter()
+    for d in ids:
+        krs.write_check(d)
+    t1 = time.perf_counter()
+    kv = krs.keyed_check(ids)
+    t2 = time.perf_counter()
+    n_enc = len(kv)
+    out["write_time_check"] = {"records": len(ids), "keyless_ms_per_record_3_nodes": (t1 - t0) * 1e3 / len(ids),
+                               "keyed_records": n_enc, "keyed_wall_s": t2 - t1,
+                               "keyed_ms_per_record": (t2 - t1) * 1e3 / max(1, n_enc),
+                               "keyed_not_pass": sum(v != "pass" for v in kv.values()),
+                               "keyed_batches": list(krs.keyed_stats)}
+    print("write-time check", {k: v for k, v in out["write_time_check"].items() if k != "keyed_batches"}, flush=True)
+
     # ------------------------- E2 read path -------------------------
     admin = Client(dep, dep.register_user(0, "Admin"), gw, krs)
     rng = random.Random(3)
@@ -137,6 +155,21 @@ def main():
     out["e2_read"] = {m: {**{s: summarize([t[s] for t in v]) for s in v[0]},
                           "total": summarize([sum(t.values()) for t in v])} for m, v in reads.items()}
     print("read", {m: round(v["total"]["median"], 1) for m, v in out["e2_read"].items()}, flush=True)
+
+    # read of a record that was not checked at write time (not sampled): the release gate runs the
+    # keyless and keyed checks for it before any node releases a share
+    fresh = [r for r in edge.generate(400, seed=909) if r.dtype in ("icu_monitor", "wearable_daily", "smart_meter")][:N_READ // 2]
+    gate = []
+    for r in fresh:
+        x = gw.ingest(r)
+        if not x["accepted"] or x["E"] == cm.NONE:
+            continue
+        status, pt, t, gas = admin.retrieve(r.data_id)
+        assert status == "OK", status
+        gate.append(t)
+    out["e2_read_unchecked"] = {**{s: summarize([t[s] for t in gate]) for s in gate[0]},
+                                "total": summarize([sum(t.values()) for t in gate])}
+    print("read (gate runs the check)", round(out["e2_read_unchecked"]["total"]["median"], 1), flush=True)
 
     # ------------------------- E4 throughput -------------------------
     base = [r for r in edge.generate(N_ASYNC * 2, seed=31) if r.dtype != "cctv_frame"]
@@ -161,6 +194,7 @@ def main():
                     env, dek = g.protect(r, C, E)
                     ref = g.store(env)
                     h = sha256(env, ref.encode())
+                    g.dealings.pop(r.data_id, None)     # bundle built in protect; delivery is not on the anchor path
                     data = dep.c.data("logDecision", did, b32(r.dev_id), C, E, h, sha256(ref.encode()))
                     txh = dep.chain.submit(g.acct, dep.c.address, data, gas=300_000)
                     if mode == "sync":

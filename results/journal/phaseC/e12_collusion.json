@@ -1,0 +1,21 @@
+{
+ "C1_plaintext_colluding_node_silent": {
+  "quarantined": 1.0,
+  "denied_after": 1.0
+ },
+ "C2_wrong_key_colluding_node_silent": {
+  "quarantined": 1.0,
+  "denied_after": 1.0
+ },
+ "C3_false_vote_by_colluding_node": {
+  "quarantined": 0.0,
+  "read_ok": 1.0
+ },
+ "C4_false_complaint_by_colluding_node": {
+  "accepted": 0.0
+ },
+ "C5_bundle_only_to_colluding_node": {
+  "quarantined": 1.0,
+  "denied_after": 1.0
+ }
+}

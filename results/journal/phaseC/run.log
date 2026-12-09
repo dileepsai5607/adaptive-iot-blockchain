@@ -1,0 +1,9 @@
+== bench_security_gas 10:51:00
+exit 0 10:54:06
+== bench_krsfault 10:54:08
+exit 0 10:54:34
+== bench_collusion 10:54:36
+exit 0 10:55:12
+== bench_writecheck 10:55:14
+exit 0 10:57:20
+DONE
