@@ -1,0 +1,201 @@
+# Full AES-256-GCM tag verification inside the three-party computation (journal revision).
+#
+# Unlike gcm_tag.mpc, which reveals the GHASH key H = AES_K(0^128) and the tag mask AES_K(J0),
+# this program keeps every intermediate value secret-shared and reveals two bits per record:
+# whether the inputs were consistent, and whether the stored tag is valid.
+#
+# Inputs (per record, N records vectorised):
+#   every node i: its degree-1 share y_i of K over Z_n (n = secp256k1 order), 4 words;
+#   nodes 1 and 3 (players 0 and 2): IV (2 words), then NB GHASH blocks (2 words each, right-aligned:
+#   leading all-zero blocks, then AAD blocks, ciphertext blocks and the length block), then the
+#   stored tag (2 words). The two copies must agree (checked in the computation).
+# Leading zero blocks do not change GHASH (X_0 = 0 and (0 xor 0) * H = 0), so records of different
+# lengths share one program.
+#
+# Computation:
+#   consistency of shares (y3 = 2 y2 - y1 mod n) and of the public inputs; K = 2 y1 - y2 mod n;
+#   H = AES_K(0^128), M = AES_K(J0);
+#   GHASH by Horner's rule, X_j = (X_{j-1} xor B_j) * H in GF(2^128), one secret multiplication per
+#   block, by Karatsuba (3^7 = 2187 AND gates instead of 16384, AND depth 1);
+#   tag' = X_NB xor M, compared with the stored tag inside the computation.
+# The block loop is a runtime loop, so the program size does not grow with the payload.
+#
+# Compile: ./compile.py -B 64 gcm_full N NB
+from circuit import Circuit
+
+N = int(program.args[1])
+NB = int(program.args[2])
+BASE = 1                       # Karatsuba recursion down to single bits
+
+W = 259
+NMOD = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+sbN = sbits.get_type(N)
+ZERO, ONES = sbN(0), sbN((1 << N) - 1)
+si64 = sbitintvec.get_type(64)
+MS = sbN.mem_size()
+
+
+def const_bits(c, w):
+    return [ONES if (c >> i) & 1 else ZERO for i in range(w)]
+
+
+def read_words(player, n_words):
+    bits = []
+    for _ in range(n_words):
+        bits += si64.get_input_from(player, size=N).v
+    return bits
+
+
+def ext(bits, w):
+    return list(bits) + [ZERO] * (w - len(bits))
+
+
+def add(a, b, carry=None):
+    out, c = [], carry if carry is not None else ZERO
+    for x, y in zip(a, b):
+        t = x ^ c
+        out.append(t ^ y)
+        c = c ^ (t & (y ^ c))
+    return out
+
+
+def sub(a, b):
+    return add(a, [ONES ^ y for y in b], carry=ONES)
+
+
+def select(cond, x, y):
+    return [yi ^ (cond & (xi ^ yi)) for xi, yi in zip(x, y)]
+
+
+def reduce_mod(t):
+    d1 = sub(t, const_bits(NMOD, W))
+    d2 = sub(t, const_bits(2 * NMOD, W))
+    return select(d1[W - 1], t, select(d2[W - 1], d1, d2))
+
+
+def lin(p, q):
+    return reduce_mod(add([ZERO] + p[:W - 1], sub(const_bits(NMOD, W), q)))
+
+
+def all_equal(a, b):
+    acc = [ONES ^ x ^ y for x, y in zip(a, b)]
+    while len(acc) > 1:
+        acc = [acc[i] & acc[i + 1] for i in range(0, len(acc) - 1, 2)] + (acc[-1:] if len(acc) % 2 else [])
+    return acc[0]
+
+
+def all_zero(a):
+    return all_equal(a, [ZERO] * len(a))
+
+
+# ---------------- GF(2^128) in GCM's bit order -------------------------------------------------
+# A field element is a list f[0..127], f[i] = coefficient of x^i. For a 16-byte block, x^0 is the
+# most significant bit of byte 0 (SP 800-38D). Blocks arrive as two big-endian 64-bit words, LSB
+# first, so f[i] = w0[63 - i] for i < 64 and w1[127 - i] for i >= 64.
+def block_to_coef(w0, w1):
+    return [w0[63 - i] for i in range(64)] + [w1[127 - i] for i in range(64, 128)]
+
+
+def _acc(res, off, vec):
+    for i, v in enumerate(vec):
+        if v is None:
+            continue
+        res[off + i] = v if res[off + i] is None else res[off + i] ^ v
+
+
+def _xor(a, b):
+    return [x if y is None else (y if x is None else x ^ y) for x, y in zip(a, b)]
+
+
+def kmul(a, b):
+    """Carry-less product of two coefficient lists (length a power of two), Karatsuba."""
+    n = len(a)
+    if n <= BASE:
+        res = [None] * (2 * n - 1)
+        for i in range(n):
+            _acc(res, i, [a[i] & bj for bj in b])
+        return res
+    h = n // 2
+    p0 = kmul(a[:h], b[:h])
+    p2 = kmul(a[h:], b[h:])
+    p1 = kmul(_xor(a[:h], a[h:]), _xor(b[:h], b[h:]))
+    mid = _xor(_xor(p1, p0), p2)
+    res = [None] * (2 * n - 1)
+    _acc(res, 0, p0)
+    _acc(res, h, mid)
+    _acc(res, 2 * h, p2)
+    return res
+
+
+def gf_mul(a, b):
+    """a * b mod x^128 + x^7 + x^2 + x + 1."""
+    p = kmul(a, b) + [None]
+    for k in range(254, 127, -1):
+        if p[k] is None:
+            continue
+        for d in (128, 121, 126, 127):           # x^128 = x^7 + x^2 + x + 1
+            j = k - d
+            p[j] = p[k] if p[j] is None else p[j] ^ p[k]
+    return [ZERO if x is None else x for x in p[:128]]
+
+
+# ---------------- memory for the loop state ------------------------------------------------
+def alloc(k):
+    return program.malloc(k, sbN)
+
+
+def store(vals, base):
+    for i, v in enumerate(vals):
+        v.store_in_mem(base + i * MS)
+
+
+def load(base, k):
+    return [sbN.load_mem(base + i * MS) for i in range(k)]
+
+
+# ---------------- inputs and key ------------------------------------------------------------
+y1 = ext(read_words(0, 4), W)
+y2 = ext(read_words(1, 4), W)
+y3 = ext(read_words(2, 4), W)
+iv_a = read_words(0, 2)[:96]
+iv_b = read_words(2, 2)[:96]
+consistent = all_equal(lin(y2, y1), y3) & all_equal(iv_a, iv_b)
+key = lin(y1, y2)[:256]
+
+aes = Circuit('aes_256')
+key_vec = sbitvec.from_vec(key)
+hk = aes(key_vec, sbitvec.from_vec([ZERO] * 128))
+mk = aes(key_vec, sbitvec.from_vec([ONES] + [ZERO] * 31 + iv_a))
+H = [hk.v[127 - i] for i in range(128)]
+M = [mk.v[127 - i] for i in range(128)]
+
+H_ADDR, X_ADDR, D_ADDR = alloc(128), alloc(128), alloc(128)
+store(H, H_ADDR)
+store([ZERO] * 128, X_ADDR)
+store([ZERO] * 128, D_ADDR)
+
+
+@for_range(NB)
+def _(j):
+    a = read_words(0, 2)
+    b = read_words(2, 2)
+    blk = block_to_coef(a[:64], a[64:])
+    x = load(X_ADDR, 128)
+    h = load(H_ADDR, 128)
+    d = load(D_ADDR, 128)
+    store(gf_mul([xi ^ bi for xi, bi in zip(x, blk)], h), X_ADDR)
+    diff = [ai ^ bi for ai, bi in zip(a, b)]
+    store([di ^ ei ^ (di & ei) for di, ei in zip(d, diff)], D_ADDR)        # d OR diff
+
+
+ta = read_words(0, 2)
+tb = read_words(2, 2)
+x = load(X_ADDR, 128)
+consistent = consistent & all_zero(load(D_ADDR, 128)) & all_equal(ta, tb)
+tag_calc = [xi ^ mi for xi, mi in zip(x, M)]
+valid = all_equal(tag_calc, block_to_coef(ta[:64], ta[64:]))
+
+okv = sbitvec.from_vec([consistent]).elements()
+tv = sbitvec.from_vec([valid]).elements()
+for i in range(N):
+    print_ln('A %s %s', okv[i].reveal(), tv[i].reveal())

@@ -1,14 +1,44 @@
 {
  "C1_plaintext_colluding_node_silent": {
   "quarantined": 1.0,
-  "denied_after": 1.0
+  "denied_after": 1.0,
+  "served": 0.0
  },
  "C2_wrong_key_colluding_node_silent": {
   "quarantined": 1.0,
-  "denied_after": 1.0
+  "denied_after": 1.0,
+  "served": 0.0
  },
  "C3_false_vote_by_colluding_node": {
   "quarantined": 0.0,
   "read_ok": 1.0
+ },
+ "C4_false_complaint_by_colluding_node": {
+  "accepted": 0.0
+ },
+ "C5_bundle_only_to_colluding_node": {
+  "quarantined": 1.0,
+  "denied_after": 1.0,
+  "served": 0.0
+ },
+ "C6_garbled_honest_entry_colluder_silent": {
+  "quarantined": 1.0,
+  "denied_after": 1.0,
+  "served": 0.0
+ },
+ "C7_other_bundle_to_honest_nodes_no_relay": {
+  "quarantined": 1.0,
+  "denied_after": 1.0,
+  "served": 0.0
+ },
+ "C8_forged_relay_to_delayed_honest_node": {
+  "false_accusations": 0.0,
+  "read_ok": 1.0
+ },
+ "C9_colluder_entry_garbled_and_aborting": {
+  "quarantined": 0.0,
+  "key_released": 0.0,
+  "keyed_verdict_abort": 1.0,
+  "timeouts_recorded": 100
  }
 }

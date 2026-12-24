@@ -8,9 +8,13 @@ import json, collections, pathlib
 import numpy as np, pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+import os
+MODE = os.environ.get("KEYED_MODE", "full")      # 'full': tag inside the 3PC (e25); 'opt': earlier design (e16)
+NETFILE = {"full": "e25_mpc_network_full.jsonl", "opt": "e16_mpc_network.jsonl"}[MODE]
+FAM = {"gcm_full": "gcm", "ascon_loop": "ascon", "gcm": "gcm", "ascon": "ascon"}
 d = collections.defaultdict(list)
-for l in open(ROOT / "results/journal/e16_mpc_network.jsonl"):
-    r = json.loads(l); d[(r["profile"], r["family"], r["n"])].append(r["mpc_time_s"])
+for l in open(ROOT / "results/journal" / NETFILE):
+    r = json.loads(l); d[(r["profile"], FAM[r["family"]], r["n"])].append(r["mpc_time_s"])
 T_MEAS = {}
 for (p, f, n), v in d.items():
     T_MEAS.setdefault(p, {}).setdefault(f, {})[n] = round(sum(v) / len(v), 3)
@@ -89,7 +93,7 @@ def main():
                                      detect_delay_med_s=np.nan, detect_delay_p95_s=np.nan,
                                      bad_before_detect_med=np.nan, bad_before_detect_p95=np.nan)
                         rows.append(r)
-    out = ROOT / "results/journal/fleet/fleet_sim.csv"
+    out = ROOT / "results/journal/fleet" / ("fleet_sim.csv" if MODE == "full" else "fleet_sim_opt.csv")
     pd.DataFrame(rows).to_csv(out, index=False)
     print("wrote", out)
 

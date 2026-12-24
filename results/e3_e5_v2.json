@@ -1,64 +1,64 @@
 {
- "deploy_gas": 1315511,
+ "deploy_gas": 1526770,
  "krs_overhead_threshold": {
   "ASCON-128": {
    "key_release": {
     "n": 60,
-    "mean": 3.3683930833338613,
-    "median": 3.2165220000308636,
-    "p95": 4.171669000015754
+    "mean": 251.9780077666534,
+    "median": 252.08959000019604,
+    "p95": 282.6127060006911
    },
    "key_combine": {
     "n": 60,
-    "mean": 0.2414667500043303,
-    "median": 0.22171000000525964,
-    "p95": 0.3187890000049265
+    "mean": 0.6378239666749627,
+    "median": 0.6092819999139465,
+    "p95": 0.8922030001485837
    },
    "decrypt": {
     "n": 60,
-    "mean": 0.08749051666635903,
-    "median": 0.0760675000037736,
-    "p95": 0.1105649999999514
+    "mean": 0.09886998330633408,
+    "median": 0.09641949964134255,
+    "p95": 0.13683599991054507
    }
   },
   "AES-GCM": {
    "key_release": {
     "n": 60,
-    "mean": 3.40800089999694,
-    "median": 3.092842999990353,
-    "p95": 5.215797000005296
+    "mean": 2187.001945066671,
+    "median": 220.08619500047644,
+    "p95": 9346.393414999511
    },
    "key_combine": {
     "n": 60,
-    "mean": 0.2306021999980127,
-    "median": 0.20364549999385417,
-    "p95": 0.3171710000060557
+    "mean": 0.6109918999754882,
+    "median": 0.5989950000184763,
+    "p95": 0.7749169999442529
    },
    "decrypt": {
     "n": 60,
-    "mean": 0.06821508333416659,
-    "median": 0.045368999991524106,
-    "p95": 0.17714200004093072
+    "mean": 0.10072968337529649,
+    "median": 0.07591800022055395,
+    "p95": 0.20987000061722938
    }
   },
   "AES+PHE": {
    "key_release": {
     "n": 60,
-    "mean": 103.99681368333138,
-    "median": 100.95513849998383,
-    "p95": 122.13331899999957
+    "mean": 311.56421666667785,
+    "median": 310.195409500011,
+    "p95": 344.690721999541
    },
    "key_combine": {
     "n": 60,
-    "mean": 0.4264895666655851,
-    "median": 0.41530999999395135,
-    "p95": 0.5353880000029676
+    "mean": 0.7020220666466533,
+    "median": 0.695407500188594,
+    "p95": 0.919731999601936
    },
    "decrypt": {
     "n": 60,
-    "mean": 4.513712850000691,
-    "median": 4.338663500021767,
-    "p95": 5.604756000025191
+    "mean": 4.242885400041511,
+    "median": 4.268854499514418,
+    "p95": 5.567460999372997
    }
   }
  },
@@ -70,8 +70,13 @@
   "A4_replayed_grant": 1.0,
   "A4_stolen_grant": 1.0,
   "KRS_single_share_useless": 1.0,
-  "KRS_one_node_offline_served": 1.0,
-  "KRS_two_nodes_offline_refused": 1.0,
+  "KRS_one_node_offline_served_if_checked": 1.0,
+  "KRS_one_node_offline_unchecked_pending": 1.0,
+  "KRS_one_node_offline_checked_unchecked_counts": [
+   28,
+   22
+  ],
+  "KRS_two_nodes_offline_no_key": 1.0,
   "A1_ciphertext_bitflip": 1.0,
   "A1_metadata_edit": 1.0,
   "A1_open_data_edit": 1.0,
@@ -85,17 +90,17 @@
   "A3_non_gateway_reverted": 1.0,
   "nonconformance": {
    "A3_plaintext_under_AES_claim": {
-    "detected": 0.0,
+    "detected": 1.0,
     "flagged": 1.0,
     "denied_after": 1.0
    },
    "A3_header_mismatch": {
-    "detected": 0.0,
+    "detected": 1.0,
     "flagged": 1.0,
     "denied_after": 1.0
    },
    "A3_wrong_cipher_under_claim": {
-    "detected": 0.0,
+    "detected": 1.0,
     "flagged": 1.0,
     "denied_after": 1.0
    },
@@ -103,49 +108,54 @@
     "detected": 1.0,
     "flagged": 1.0,
     "denied_after": 1.0
+   },
+   "A3_other_key_committed": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
    }
   }
  },
  "e3_gas": {
-  "deploy_AdaptiveTrust": 1315511,
+  "deploy_AdaptiveTrust": 1526770,
   "admin_setEdgeNode": 46378,
-  "admin_setKrsNode": 46398,
-  "admin_setKrsThreshold": 45843,
-  "admin_setMinClass": 31176,
+  "admin_setKrsNode": 46420,
+  "admin_setKrsThreshold": 45821,
+  "admin_setMinClass": 31198,
   "admin_setAllowedModes": 50767,
   "admin_setRoleCanRead": 46726,
-  "admin_registerDevice": 68973,
-  "admin_registerUser": 46412,
+  "admin_registerDevice": 68995,
+  "admin_registerUser": 46390,
   "logDecision_accepted": {
    "n": 1500,
-   "mean": 131712.296,
+   "mean": 131712.312,
    "median": 131713.0,
    "p95": 131725
   },
   "logDecision_rejected": {
    "n": 100,
-   "mean": 30479.36,
+   "mean": 30478.64,
    "median": 30482.0,
    "p95": 30494
   },
   "requestAccess_granted": 42866,
   "requestAccess_denied": 25965,
-  "reportTamper": 28644,
+  "reportTamper": 28666,
   "reportNonConformance": 28318,
-  "voteNonConformance_first": 75786,
-  "voteNonConformance_flagging": 63166,
+  "voteNonConformance_first": 98397,
+  "voteNonConformance_flagging": 68737,
   "deploy_BareAnchor": 275500,
   "deploy_AnchorACL": 456967,
   "deploy_NaiveTrust": 676465,
   "baseline_bare_anchor": {
    "n": 300,
-   "mean": 93541.6,
+   "mean": 93542.4,
    "median": 93547.0,
    "p95": 93547
   },
   "baseline_acl_anchor": {
    "n": 300,
-   "mean": 116263.04,
+   "mean": 116262.84,
    "median": 116268.0,
    "p95": 116268
   },
@@ -157,8 +167,8 @@
   },
   "baseline_naive_two_tx": {
    "n": 300,
-   "mean": 191661.56,
-   "median": 191683.0,
+   "mean": 191662.16,
+   "median": 191689.0,
    "p95": 191695
   }
  }

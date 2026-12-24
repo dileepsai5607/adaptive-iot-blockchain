@@ -1,36 +1,64 @@
 {
  "node_pids": [
-  20654,
-  20665,
-  20676
+  22594,
+  22605,
+  22616
  ],
- "coordinator_pid": 20599,
+ "coordinator_pid": 22537,
  "honest": {
   "records": 300,
   "keyless_flags": 0,
   "keyed_checked": 242,
   "keyed_not_pass": 0,
   "nodes_agree": true,
-  "keyless_ms_per_record_all_nodes": 2.249408543333402,
+  "keyless_ms_per_record_all_nodes": 2.603705120000086,
   "keyed_batches": [
    {
     "family": "gcm",
-    "n": 207,
-    "time_s": 0.277699,
-    "MB": 30.736,
-    "rounds": 1024
+    "n": 155,
+    "time_s": 0.499138,
+    "MB": 58.1333,
+    "rounds": 1577
+   },
+   {
+    "family": "gcm",
+    "n": 15,
+    "time_s": 0.0976846,
+    "MB": 5.15547,
+    "rounds": 548
+   },
+   {
+    "family": "gcm",
+    "n": 9,
+    "time_s": 3.25008,
+    "MB": 305.09,
+    "rounds": 7673
+   },
+   {
+    "family": "gcm",
+    "n": 15,
+    "time_s": 6.36643,
+    "MB": 605.025,
+    "rounds": 14798
+   },
+   {
+    "family": "gcm",
+    "n": 13,
+    "time_s": 12.3309,
+    "MB": 1204.57,
+    "rounds": 29041
    },
    {
     "family": "ascon",
     "n": 35,
-    "time_s": 0.153083,
-    "MB": 12.5773,
-    "rounds": 596
+    "time_s": 0.192603,
+    "MB": 18.5493,
+    "rounds": 771
    }
   ],
   "reads_ok": 100,
   "reads": 100,
-  "read_release_ms_median": 3.487894499983213
+  "read_release_ms_median": 4.354136999609182
  },
  "attacks": {
   "other_key_committed": {

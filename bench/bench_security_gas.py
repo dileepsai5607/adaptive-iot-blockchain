@@ -82,15 +82,27 @@ def main():
         vc = bytes.fromhex(json.loads(gw.fetch(w["ref"]))["h"]["vc"])
         k_guess, r_guess = vss.reconstruct([(x, y, z), (x % 3 + 1, vss.new_key(), vss.new_key())])
         one_share += not vss.opens(vc, k_guess, r_guess)
+    # One node offline: a record whose keyed check already passed is served by the other two; a
+    # record not yet checked stays pending (the 3PC needs all three nodes) and yields no key.
+    n_chk = n_unchk = pend_unchk = 0
     for r, _ in rng.sample(enc, TRIALS // 2):
+        checked = krs.keyed.get(r.data_id) == "pass"
         krs.nodes[1].online = False
-        ok_offline += doctor.retrieve(r.data_id)[0] == "OK"
+        st1 = doctor.retrieve(r.data_id)[0]
+        if checked:
+            n_chk += 1
+            ok_offline += st1 == "OK"
+        else:
+            n_unchk += 1
+            pend_unchk += st1 == "KEY_PENDING"
         krs.nodes[2].online = False
-        fail_two_offline += doctor.retrieve(r.data_id)[0] == "KEY_REFUSED"
+        fail_two_offline += doctor.retrieve(r.data_id)[0] != "OK"         # no key with one node left
         krs.nodes[1].online = krs.nodes[2].online = True
     sec["KRS_single_share_useless"] = one_share / TRIALS
-    sec["KRS_one_node_offline_served"] = ok_offline / (TRIALS // 2)
-    sec["KRS_two_nodes_offline_refused"] = fail_two_offline / (TRIALS // 2)
+    sec["KRS_one_node_offline_served_if_checked"] = ok_offline / max(1, n_chk)
+    sec["KRS_one_node_offline_unchecked_pending"] = pend_unchk / max(1, n_unchk)
+    sec["KRS_one_node_offline_checked_unchecked_counts"] = [n_chk, n_unchk]
+    sec["KRS_two_nodes_offline_no_key"] = fail_two_offline / (TRIALS // 2)
 
     # storage tampering (A1)
     sqlp = [p for p in pool if p[1]["ref"].startswith("sqlite") and p[1]["E"] != cm.NONE]

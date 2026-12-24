@@ -21,6 +21,8 @@ API = "http://127.0.0.1:8474"
 PROFILES = {"lan": (125_000, 1), "campus": (12_500, 10), "wan": (6_250, 50)}   # KB/s, RTT ms
 BATCHES = [int(x) for x in os.environ.get("BATCHES", "64,256,1024").split(",")]
 REPS = int(os.environ.get("REPS", 3))
+FAMS = os.environ.get("FAMS", "gcm,ascon").split(",")
+OUTFILE = os.environ.get("OUTFILE", "e16_mpc_network")
 LISTEN, PROXY = 15000, 20000
 _op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -87,7 +89,10 @@ def main():
         cmpc.NET_IPFILES = ip_files()
         for prof, (kbps, rtt) in PROFILES.items():
             setup_proxies(kbps, rtt)
-            for fam, gen, fn in (("gcm", gcm_items, cmpc.check_gcm), ("ascon", ascon_items, cmpc.check_ascon)):
+            for fam, gen, fn in [x for x in (("gcm", gcm_items, cmpc.check_gcm), ("ascon", ascon_items, cmpc.check_ascon),
+                                             ("gcm_full", gcm_items, cmpc.check_gcm_full),
+                                             ("ascon_loop", ascon_items, cmpc.check_ascon_loop))
+                                 if x[0] in FAMS]:
                 for n in BATCHES:
                     for rep in range(REPS):
                         items = gen(n)
@@ -100,12 +105,12 @@ def main():
                                "records_per_s": n / st["time_s"], "KB_per_record": 1e3 * st["MB"] / n}
                         res.append(row)
                         print(json.dumps(row), flush=True)
-                        with open(os.path.join(ROOT, "results", "journal", "e16_mpc_network.jsonl"), "a") as f:
+                        with open(os.path.join(ROOT, "results", "journal", OUTFILE + ".jsonl"), "a") as f:
                             f.write(json.dumps(row) + "\n")
     finally:
         srv.kill()
         cmpc.NET_IPFILES = None
-    with open(os.path.join(ROOT, "results", "journal", "e16_mpc_network.json"), "w") as f:
+    with open(os.path.join(ROOT, "results", "journal", OUTFILE + ".json"), "w") as f:
         json.dump({"protocol": cmpc.PROTOCOL, "payload_bytes": 256, "aad_bytes": 32, "runs": res}, f, indent=1)
 
 

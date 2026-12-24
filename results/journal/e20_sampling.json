@@ -14,19 +14,19 @@
   },
   "sampled_by_floor": {
    "Low": 16,
-   "Medium": 58,
-   "High": 101
+   "Medium": 59,
+   "High": 129
   },
   "rate_by_floor": {
    "Low": 0.05333333333333334,
-   "Medium": 0.09446254071661238,
-   "High": 0.1634304207119741
+   "Medium": 0.09609120521172639,
+   "High": 0.2087378640776699
   },
-  "keyed_checked": 175,
+  "keyed_checked": 204,
   "keyed_false_positives": 0,
   "selection_ms": {
-   "mean": 3.155596943000262,
-   "median": 3.1229424999708044
+   "mean": 3.8301744645061717,
+   "median": 3.7846570000965585
   }
  },
  "attack": {
@@ -40,7 +40,7 @@
   "Low_floor_ASCON": {
    "trials": 200,
    "target_p": 0.05,
-   "caught_at_write": 0.035,
+   "caught_at_write": 0.075,
    "blocked_at_first_read_or_earlier": 1.0,
    "served_to_reader": 0.0
   }

@@ -40,6 +40,7 @@ def _serve(idx, chain_url, address, db_path, port, authkey, ready):
     node = fw.KRSNode(idx, dep.krs_accounts[idx - 1], dep, lambda *a: None, storage)
     node.phe_n2 = 1 << 4096
     keyed = {}
+    attempts = {}
     lst = Listener(("127.0.0.1", port), authkey=authkey)
     ready.set()
     while True:
@@ -84,15 +85,16 @@ def _serve(idx, chain_url, address, db_path, port, authkey, ready):
                         if x == "fail":
                             node.checked[d] = fw.NC_AEAD
                             node._wc_vote(d, fw.NC_AEAD, True)
-                        elif x == "abort":
-                            dep.c.tx(node.acct, "reportCheckAbort", d)
+                        elif x == "abort":              # stays pending; retried by the coordinator
+                            attempts[d] = attempts.get(d, 0) + 1
+                            dep.c.tx(node.acct, "reportCheckAbort", d, attempts[d])
                     conn.send((v, cmpc.stats_from(out)))
                 elif op == "release":
                     d, user, user_pub, tx = a
                     if node.checked.get(d, "unchecked") == "unchecked":
                         conn.send({"need": "write_check"})
-                    elif node.checked[d] is None and d not in keyed:
-                        conn.send({"need": "keyed"})
+                    elif node.checked[d] is None and keyed.get(d) != "pass":
+                        conn.send({"need": "keyed"})          # not checked, or aborted: pending
                     else:
                         from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PublicKey
                         import crypto_modes as cm
@@ -171,9 +173,24 @@ class RemoteKRS:
         """items_by_family: {'gcm'|'ascon': [(data_id, public item)]}. Every node runs its own party."""
         import conformance_mpc as cmpc
         out, stats = {}, []
+        def size_class(it):
+            nb, c = -(-len(it[1]["ct"]) // 16) + 3, 8
+            while c < nb:
+                c *= 2
+            return c
+
+        def chunks(items):                       # one size class per batch, at most 256 records
+            items = sorted(items, key=lambda x: len(x[1]["ct"]))
+            cur = []
+            for it in items:
+                if cur and (len(cur) == 256 or size_class(it) != size_class(cur[0])):
+                    yield cur
+                    cur = []
+                cur.append(it)
+            if cur:
+                yield cur
         for fam, items in items_by_family.items():
-            for k in range(0, len(items), 256):
-                chunk = items[k:k + 256]
+            for chunk in chunks(items):
                 pl = cmpc.plan(fam, [it for _, it in chunk])
                 ids = [d for d, _ in chunk]
                 self.mpc_port += 10

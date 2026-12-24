@@ -55,3 +55,20 @@ header (C0 = K*G + r0*H, C1 = a*G + r1*H on secp256k1) and signs every share it 
 node checks its share against the commitments on deposit. A share off the committed line is caught at
 write time, and the reader identifies a faulty node from its share alone. Results of the write-time,
 faulty-node, collusion and full security benchmarks with Phase A: `results/journal/phaseA/`.
+
+## Full-tag checks (journal revision 2)
+
+`gcm_full.mpc` keeps the GHASH key and tag mask secret-shared: it computes GHASH by Horner's rule with
+Karatsuba multiplication in GF(2^128) (2,187 AND gates per block, AND depth 1) and compares the tag inside
+the computation, revealing two bits per record (inputs consistent, tag valid). Blocks are right-aligned
+(leading zero blocks do not change GHASH), so records of different lengths share one program.
+`ascon_loop.mpc` is `ascon_var.mpc` with the block slots in a run-time loop over secret-shared memory, so
+payloads of several kilobytes compile in seconds. Both are used by `src/conformance_mpc.py`
+(`check_gcm_full`, `check_ascon_loop`; `KEYED_MODE=full`, the default) and validated against AES-GCM and the
+reference ASCON implementation. `gcm_tag.mpc` (reveals the hash key and mask; `KEYED_MODE=opt`) is kept
+as a baseline. The clear GHASH of the baseline uses `lib/libghash.so`:
+```
+gcc -O3 -march=native -shared -fPIC -o lib/libghash.so lib/src/ghash.c
+```
+Results: `results/journal/e24_payload.jsonl` (16 B to 4 KB, full vs. opt vs. centralized),
+`results/journal/e25_mpc_network_full.jsonl` (emulated networks).

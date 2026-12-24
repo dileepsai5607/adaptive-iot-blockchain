@@ -43,9 +43,22 @@ def ghash(h: int, aad: bytes, ct: bytes) -> int:
     return x
 
 
+try:                                    # C implementation (lib/libghash.so), same result
+    import ctypes as _ct
+    _lib = _ct.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib", "libghash.so"))
+    _lib.ghash.argtypes = [_ct.c_char_p, _ct.c_char_p, _ct.c_size_t, _ct.c_char_p, _ct.c_size_t, _ct.c_char_p]
+
+    def ghash_fast(h: int, aad: bytes, ct: bytes) -> int:
+        out = _ct.create_string_buffer(16)
+        _lib.ghash(h.to_bytes(16, "big"), aad, len(aad), ct, len(ct), out)
+        return int.from_bytes(out.raw, "big")
+except OSError:
+    ghash_fast = ghash
+
+
 def check_tag(hk: int, m: int, aad: bytes, ct_and_tag: bytes) -> bool:
     ct, tag = ct_and_tag[:-16], ct_and_tag[-16:]
-    return (ghash(hk, aad, ct) ^ m).to_bytes(16, "big") == tag
+    return (ghash_fast(hk, aad, ct) ^ m).to_bytes(16, "big") == tag
 
 
 # ----------------------------- gateway side ----------------------------------------

@@ -1,0 +1,12 @@
+write {'None': (2.149, 824.2), 'ASCON-128': (3.728, 764.1), 'AES+Mask': (3.78, 844.1), 'AES-GCM': (4.109, 848.7), 'AES+PHE': (29.464, 843.6)} accepted 1.0
+write-time check {'records': 1500, 'keyless_ms_per_record_3_nodes': 2.936043105999488, 'keyed_records': 1165, 'keyed_wall_s': 67.29140131900022, 'keyed_ms_per_record': 57.76085950128774, 'keyed_not_pass': 0}
+read {'AES+Mask': 1008.0, 'AES-GCM': 1998.0, 'AES+PHE': 1120.5, 'ASCON-128': 1007.8, 'None': 997.7}
+read (gate runs the check) 2213.7
+{'mode': 'sync', 'gateways': 1, 'records': 13, 'wall_s': 20.708681367999816, 'tps': 0.6277560492136554}
+{'mode': 'sync', 'gateways': 2, 'records': 24, 'wall_s': 20.99891087100059, 'tps': 1.1429164182578584}
+{'mode': 'sync', 'gateways': 4, 'records': 56, 'wall_s': 20.005901065000216, 'tps': 2.7991740945860464}
+{'mode': 'sync', 'gateways': 8, 'records': 125, 'wall_s': 21.00276162499995, 'tps': 5.951598281780733}
+{'mode': 'async', 'gateways': 1, 'records': 3000, 'wall_s': 16.735603142999935, 'tps': 179.25855282095534}
+{'mode': 'async', 'gateways': 2, 'records': 3000, 'wall_s': 11.447072904999914, 'tps': 262.0757310534507}
+{'mode': 'async', 'gateways': 4, 'records': 3000, 'wall_s': 11.943105616999674, 'tps': 251.19094615807768}
+{'mode': 'async', 'gateways': 8, 'records': 3000, 'wall_s': 11.992751782000596, 'tps': 250.15109580626614}

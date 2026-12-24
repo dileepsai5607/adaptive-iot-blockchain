@@ -1,0 +1,638 @@
+{
+ "trials": 50,
+ "mode": "full",
+ "configs": {
+  "A0_keyless": {
+   "honest": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 7.449117500073044,
+    "node_processing_ms_per_record": 2.6755787000001874,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M1_plaintext_under_AES_claim": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 7.186943999840878,
+    "node_processing_ms_per_record": 16.161405080001714,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M2_header_mismatch": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 7.799776500178268,
+    "node_processing_ms_per_record": 18.211754040003143,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M3_wrong_cipher": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 8.90991899996152,
+    "node_processing_ms_per_record": 22.101804699996137,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M4_wrong_cipher_disguised": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 9.505695999905583,
+    "node_processing_ms_per_record": 1.7408033399988199,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M5_wrong_key_deposited": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "KEY_REFUSED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 10.6513825003276,
+    "node_processing_ms_per_record": 2.331769720003649,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M6_other_key_committed": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 11.011676500402245,
+    "node_processing_ms_per_record": 1.731161420011631,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M7_withheld_one_node_other_key": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 9.128676000273117,
+    "node_processing_ms_per_record": 2.096773339999345,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M8_garbled_share_entry": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 12.365366500489472,
+    "node_processing_ms_per_record": 2.308512960007647,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "D1_other_bundle_to_two_nodes_other_key": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "KEY_REFUSED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 14.370656000210147,
+    "node_processing_ms_per_record": 1.6194114200152399,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "B1_binary_plaintext": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 23.506606499722693,
+    "node_processing_ms_per_record": 1.9513827000082529,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "S1_substituted_data_valid_tag": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 14.089836000039213,
+    "node_processing_ms_per_record": 2.2814544799985015,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   }
+  },
+  "A1_vss": {
+   "honest": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 30.014835499969195,
+    "node_processing_ms_per_record": 2.067315600015718,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M1_plaintext_under_AES_claim": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 16.615054000340024,
+    "node_processing_ms_per_record": 31.065250679985184,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M2_header_mismatch": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 12.72580500017284,
+    "node_processing_ms_per_record": 31.803560499993182,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M3_wrong_cipher": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 18.66741100047875,
+    "node_processing_ms_per_record": 31.228672420002113,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M4_wrong_cipher_disguised": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 14.324864499940304,
+    "node_processing_ms_per_record": 1.2431226199987577,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M5_wrong_key_deposited": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 16.19896600004722,
+    "node_processing_ms_per_record": 38.738080780003656,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M6_other_key_committed": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 33.62644900016676,
+    "node_processing_ms_per_record": 2.1313320599983854,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M7_withheld_one_node_other_key": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 17.11899199972322,
+    "node_processing_ms_per_record": 1.5226364199952513,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M8_garbled_share_entry": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 20.495793499776482,
+    "node_processing_ms_per_record": 1.8953061400134175,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "D1_other_bundle_to_two_nodes_other_key": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "KEY_REFUSED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 22.631846999956906,
+    "node_processing_ms_per_record": 2.56836859998657,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "B1_binary_plaintext": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 21.47114600029454,
+    "node_processing_ms_per_record": 2.243596959997376,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "S1_substituted_data_valid_tag": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 20.912361499995313,
+    "node_processing_ms_per_record": 1.858134300000529,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   }
+  },
+  "A2_vss_delivery": {
+   "honest": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 38.93318650034416,
+    "node_processing_ms_per_record": 2.7359197400073754,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M1_plaintext_under_AES_claim": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 18.90136399970288,
+    "node_processing_ms_per_record": 44.919669080009044,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M2_header_mismatch": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 26.49477749992002,
+    "node_processing_ms_per_record": 47.281369140000606,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M3_wrong_cipher": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 19.657434500004456,
+    "node_processing_ms_per_record": 48.74201715998424,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M4_wrong_cipher_disguised": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 38.3214329999646,
+    "node_processing_ms_per_record": 2.005736920000345,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M5_wrong_key_deposited": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 21.38585199963927,
+    "node_processing_ms_per_record": 52.65788303999216,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M6_other_key_committed": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 29.61276500036547,
+    "node_processing_ms_per_record": 2.261731079997844,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M7_withheld_one_node_other_key": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 27.75818400004937,
+    "node_processing_ms_per_record": 2.014644179998868,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M8_garbled_share_entry": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 29.220990000339953,
+    "node_processing_ms_per_record": 65.84266837999166,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "D1_other_bundle_to_two_nodes_other_key": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 32.71935300017503,
+    "node_processing_ms_per_record": 2.9514615799962485,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "B1_binary_plaintext": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 1.0,
+    "read_outcomes": {
+     "NONCONFORMANT": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 32.387271499828785,
+    "node_processing_ms_per_record": 2.3549843200089526,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "S1_substituted_data_valid_tag": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 42.94826349996583,
+    "node_processing_ms_per_record": 2.072053119991324,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   }
+  },
+  "A3_full": {
+   "honest": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 34.73608649983362,
+    "node_processing_ms_per_record": 9.780427099994995,
+    "keyed_ms_per_record": 4.13982,
+    "keyed_KB_per_record": 295.81
+   },
+   "M1_plaintext_under_AES_claim": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 33.33495699962441,
+    "node_processing_ms_per_record": 76.68272227998386,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M2_header_mismatch": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 30.427264499849116,
+    "node_processing_ms_per_record": 74.8192993199882,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M3_wrong_cipher": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 40.7568774999163,
+    "node_processing_ms_per_record": 77.52592671999082,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M4_wrong_cipher_disguised": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 43.87953750028828,
+    "node_processing_ms_per_record": 84.93476838000788,
+    "keyed_ms_per_record": 4.0763,
+    "keyed_KB_per_record": 295.81
+   },
+   "M5_wrong_key_deposited": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 39.605730999937805,
+    "node_processing_ms_per_record": 73.62287029998697,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "M6_other_key_committed": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 31.656543999815767,
+    "node_processing_ms_per_record": 76.1551481800052,
+    "keyed_ms_per_record": 3.70772,
+    "keyed_KB_per_record": 295.81
+   },
+   "M7_withheld_one_node_other_key": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 28.488866000316193,
+    "node_processing_ms_per_record": 82.47634483999718,
+    "keyed_ms_per_record": 3.8433800000000002,
+    "keyed_KB_per_record": 295.81
+   },
+   "M8_garbled_share_entry": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 41.28469850002148,
+    "node_processing_ms_per_record": 73.96396449999884,
+    "keyed_ms_per_record": 0.0,
+    "keyed_KB_per_record": 0.0
+   },
+   "D1_other_bundle_to_two_nodes_other_key": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 43.890484999792534,
+    "node_processing_ms_per_record": 1.7125529799886863,
+    "keyed_ms_per_record": 3.22212,
+    "keyed_KB_per_record": 295.81
+   },
+   "B1_binary_plaintext": {
+    "flagged_at_write": 1.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "DENIED": 50
+    },
+    "served": 0.0,
+    "pending": 0.0,
+    "gateway_ms_median": 34.17608049994669,
+    "node_processing_ms_per_record": 82.92356766000012,
+    "keyed_ms_per_record": 6.03976,
+    "keyed_KB_per_record": 562.76
+   },
+   "S1_substituted_data_valid_tag": {
+    "flagged_at_write": 0.0,
+    "caught_at_read": 0.0,
+    "read_outcomes": {
+     "OK": 50
+    },
+    "served": 1.0,
+    "pending": 0.0,
+    "gateway_ms_median": 36.11957650036857,
+    "node_processing_ms_per_record": 11.712682060006046,
+    "keyed_ms_per_record": 5.04394,
+    "keyed_KB_per_record": 334.68559999999997
+   }
+  }
+ }
+}

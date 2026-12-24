@@ -29,6 +29,8 @@ ROLE_READ = {
 # Non-conformance reason codes
 NC_HEADER, NC_AEAD, NC_KEY, NC_FORMAT, NC_SHARE = 1, 2, 3, 4, 5
 NC_TAMPER = 6          # stored object missing or not the anchored one: blames storage, not the gateway
+NC_UNDELIVERED = 7     # no bundle matching the anchored digest reached the node within the delivery window
+AWAIT = "await"        # keyless check waiting for the delivery bundle (no vote, no release)
 SAMPLE_TAG = b"AdaptiveTrust/audit-sample/v1"
 
 
@@ -179,6 +181,8 @@ class KRSNode:
         """Phase A: take this node's entry from the delivery bundle, decrypt it and check the share
         against the commitments. A bad entry yields a complaint that any peer can verify (the
         decryption secret with a proof of its correctness)."""
+        if data_id in self.bundles and self.checked.get(data_id, "unchecked") is None:
+            return data_id in self.vault         # already accepted the anchored bundle: ignore others
         self.bundles[data_id] = bundle
         self.dealt[data_id] = (vc, sha256(bundle))
         es = sd.entries(bundle)
@@ -186,7 +190,8 @@ class KRSNode:
             return False                        # malformed bundle: every node sees it
         entry = es[self.idx - 1]
         yz, _ = sd.open_entry(self.enc, entry, data_id, vc, self.idx)
-        if yz is not None and vss.verify_share(vc, self.idx, *yz):
+        feat = getattr(getattr(self, "service", None), "features", {"vss": True, "delivery": True})
+        if yz is not None and (not feat["vss"] or vss.verify_share(vc, self.idx, *yz)):
             y, z = yz
             n = os.urandom(12)
             self.vault[data_id] = (self.idx, n + AESGCM(self.master).encrypt(
@@ -235,15 +240,20 @@ class KRSNode:
             return None
         # A node releases nothing for a record that fails its own keyless check; if the check has
         # not run yet (the request arrived before the node processed the anchor), run it now.
+        # Release policy: PASS releases; FAIL quarantines; ABORT or a check that has not completed
+        # keeps the record pending and releases nothing (the read triggers one more attempt).
         svc = getattr(self, "service", None)
-        if self.checked.get(data_id, "unchecked") == "unchecked":
+        if self.checked.get(data_id, "unchecked") in ("unchecked", AWAIT):
             if svc is not None:
                 svc.sync(data_id)
             self.write_check(data_id)
-        if self.checked[data_id] is None and svc is not None and svc.keyed_enabled and data_id not in svc.keyed:
-            svc.keyed_check([data_id])
         if self.checked[data_id] is not None:
             return None
+        if svc is not None and svc.keyed_enabled and self.dep.record(data_id)["E"] != cm.NONE:
+            if svc.keyed.get(data_id) is None:            # never attempted: the read triggers it
+                svc.keyed_check([data_id], on_read=True)
+            if svc.keyed.get(data_id) != "pass":
+                return None
         self.used.add(req)
         out = {"idx": self.idx}
         if data_id in self.vault:
@@ -289,10 +299,30 @@ class KRSNode:
         if E == cm.NONE:
             self.checked[data_id] = None
             return None
-        vc, dh, dealt = h.get("vc"), h.get("dh"), self.dealt.get(data_id)
-        if not isinstance(vc, str) or not isinstance(dh, str) or dealt is None \
-                or vc != dealt[0].hex() or dh != dealt[1].hex():
-            return self._wc_vote(data_id, NC_SHARE, vote)          # no bundle matching the anchored header
+        vc, dh = h.get("vc"), h.get("dh")
+        feat = getattr(self.service, "features", {"vss": True, "delivery": True})
+        if not feat["delivery"]:
+            # Ablation: no anchored bundle digest, no relay, no proof-carrying complaints. With VSS a
+            # node can still vote on its own share failing the commitment check.
+            if feat["vss"] and data_id in self.complaints:
+                return self._wc_vote(data_id, NC_SHARE, vote)
+            ok = len(nonce) == (16 if E == cm.ASCON else 12) and len(ct) >= 16 + 2 and not looks_plaintext(ct)
+            res = None if ok else self._wc_vote(data_id, NC_FORMAT, vote)
+            self.checked[data_id] = res
+            return res
+        if not isinstance(vc, str) or not isinstance(dh, str):
+            return self._wc_vote(data_id, NC_SHARE, vote)          # encrypted record without escrow fields
+        bundle = self.bundles.get(data_id)
+        if bundle is None or sha256(bundle).hex() != dh:
+            # Missing, late, or not the bundle the gateway anchored (e.g. relayed by a faulty peer):
+            # discard it and wait. Non-delivery is attributed only when the delivery window closes.
+            if bundle is not None:
+                self._forget(data_id)
+            return AWAIT
+        if self.dealt[data_id][0].hex() != vc:                     # opened under other commitments:
+            self._forget(data_id)                                  # reopen under the anchored ones
+            self.receive(data_id, bytes.fromhex(vc), bundle)
+        dealt = self.dealt[data_id]
         es = sd.entries(self.bundles[data_id])
         if es is None or any(sd.complaint_holds(nd.enc.P, es[k], None, data_id, dealt[0], k + 1)
                              for k, nd in enumerate(self.service.nodes)):
@@ -307,6 +337,10 @@ class KRSNode:
         res = None if ok else self._wc_vote(data_id, NC_FORMAT, vote)
         self.checked[data_id] = res
         return res
+
+    def _forget(self, data_id):
+        for m in (self.bundles, self.dealt, self.vault, self.complaints, self.peer_complaints):
+            m.pop(data_id, None)
 
     def _wc_vote(self, data_id, reason, vote):
         if vote and not self.colluding:
@@ -378,24 +412,47 @@ class KeyReleaseService:
         self.sampling = None           # None: check every record at write time; else {floor class: p}
         self._beacon = {}              # data_id -> hash of the block that anchored the record
         self._floor = {}               # device type -> on-chain floor class
+        # Release policy and retries (journal revision). Times are in seconds of self.clock, which
+        # simulations replace by a virtual clock.
+        self.clock = time.monotonic
+        self.mode = os.environ.get("KEYED_MODE", "full")   # 'full': tag inside the 3PC; 'opt': H, M revealed
+        self.policy = {"backoff_s": 2.0, "max_attempts": 6, "deadline_s": 120.0}
+        self.pending = {}              # data_id -> {attempts, first, next, timed_out}
+        self.events = []               # (time, kind, data_id, detail) for experiments
+        # Share delivery window: nodes wait up to grace_s for a bundle matching the anchored digest,
+        # asking the gateway to resend every retry_s; only then is non-delivery attributed.
+        self.delivery = {"grace_s": 30.0, "retry_s": 5.0}
+        self.awaiting = {}             # data_id -> {first, next, requests}
+        self.mailbox = []              # (due time, node, data_id, vc, bundle)
+        self.net = None                # None: immediate delivery; else fn(node) -> delay s or None (lost)
+        # Ablation switches: 'vss' (nodes check shares against commitments), 'delivery' (anchored
+        # bundle digest, proof-carrying complaints, peer relay, delivery window). The keyed check is
+        # switched by keyed_enabled.
+        self.features = {"vss": True, "delivery": True}
+        self.gateways = []             # gateways registered for resend requests
+        self.redeliver = lambda d, idx: [g.resend(d, idx) for g in self.gateways]
 
-    def keyed_check(self, data_ids):
+    def keyed_check(self, data_ids, on_read=False):
         """Phase B: the nodes jointly check, without reconstructing any key, that each record's
         ciphertext is a valid encryption under the committed key in the declared cipher. Records
-        that already failed the keyless check, plaintext records, and records some node has not
-        received are skipped. A 'fail' makes every node vote (all see the same output); an 'abort'
-        accuses nobody and leaves the record to the read-time check."""
+        that already failed the keyless check, plaintext records, and records whose bundle has not
+        reached every node are skipped. Verdicts: 'pass' (key may be released), 'fail' (every honest
+        node votes, the record is quarantined), 'abort' (some node deviated: the record stays
+        pending, the abort is recorded on-chain and the check is retried with backoff). If a node
+        is offline the check cannot run and the record stays pending."""
         import conformance_mpc as cmpc
-        if not all(nd.online for nd in self.nodes):
-            return {}
+        now = self.clock()
         gcm, asc = [], []
         for d in data_ids:
-            if d in self.keyed or any(nd.checked.get(d, "unchecked") not in (None, "unchecked") for nd in self.nodes):
+            if self.keyed.get(d) in ("pass", "fail"):
                 continue
-            if any(d not in nd.vault for nd in self.nodes):
+            if any(nd.checked.get(d, "unchecked") not in (None, "unchecked") for nd in self.nodes):
                 continue
             rec = self.dep.record(d)
             if rec["E"] == cm.NONE:
+                continue
+            if not all(nd.online for nd in self.nodes) or any(d not in nd.vault for nd in self.nodes):
+                self._pend(d, now, attempt=False)
                 continue
             ref, blob = self.nodes[0].storage(d)
             env = json.loads(blob)
@@ -412,25 +469,124 @@ class KeyReleaseService:
                     continue
                 item["iv"] = nonce
                 gcm.append(item)
+        full = self.mode == "full"
+        fns = (("gcm", gcm, cmpc.check_gcm_full if full else cmpc.check_gcm),
+               ("ascon", asc, cmpc.check_ascon_loop if full else cmpc.check_ascon))
         out = {}
-        for fam, items, fn in (("gcm", gcm, cmpc.check_gcm), ("ascon", asc, cmpc.check_ascon)):
-            for i in range(0, len(items), 256):
-                chunk = items[i:i + 256]
+
+        def size_class(it):                  # blocks, rounded up to a power of two (at least 8)
+            nb, c = -(-len(it["ct"]) // 16) + 3, 8
+            while c < nb:
+                c *= 2
+            return c
+
+        def chunks(items):
+            """Batches of at most 256 records of one size class, so that a few large records
+            (e.g. camera frames) do not make every record of the batch pay for their length."""
+            items = sorted(items, key=lambda it: len(it["ct"]))
+            cur = []
+            for it in items:
+                if cur and (len(cur) == 256 or size_class(it) != size_class(cur[0])):
+                    yield cur
+                    cur = []
+                cur.append(it)
+            if cur:
+                yield cur
+        for fam, items, fn in fns:
+            for chunk in chunks(items):
+                if getattr(self, "lie_hook", None):              # fault injection: a node lies in this run
+                    chunk = self.lie_hook(chunk)
                 verdicts, st = fn(chunk)
-                self.keyed_stats.append(dict(family=fam, n=len(chunk), **st))
+                self.keyed_stats.append(dict(family=fam, n=len(chunk), mode=self.mode, **st))
                 for it, v in zip(chunk, verdicts):
                     out[it["id"]] = v
         for d, v in out.items():
             self.keyed[d] = v
-            if v == "fail":
+            self.events.append((now, v, d, None))
+            if v == "pass":
+                self.pending.pop(d, None)
+            elif v == "fail":
+                self.pending.pop(d, None)
                 for nd in self.nodes:
                     nd.checked[d] = NC_AEAD
                     nd._wc_vote(d, NC_AEAD, True)
-            elif v == "abort":
-                for nd in self.nodes:               # recorded on-chain; the record keeps the read-time check
+            else:                                        # abort: keep pending, record, retry later
+                p = self._pend(d, now, attempt=True)
+                for nd in self.nodes:
                     if not nd.colluding:
-                        nd.dep.c.tx(nd.acct, "reportCheckAbort", d)
+                        nd.dep.c.tx(nd.acct, "reportCheckAbort", d, p["attempts"])
         return out
+
+    def _pend(self, d, now, attempt):
+        p = self.pending.setdefault(d, {"attempts": 0, "first": now, "next": now, "timed_out": False})
+        if attempt:
+            p["attempts"] += 1
+        p["next"] = now + self.policy["backoff_s"] * 2 ** max(0, p["attempts"] - 1)
+        return p
+
+    def _pump(self):
+        """Hand over the bundles whose network delay has elapsed."""
+        if not self.mailbox:
+            return
+        now = self.clock()
+        due = [m for m in self.mailbox if m[0] <= now]
+        self.mailbox = [m for m in self.mailbox if m[0] > now]
+        for _, nd, d, vc, bundle in due:
+            if nd.online:
+                nd.receive(d, vc, bundle)
+
+    def status(self, d):
+        """'pass' | 'fail' | 'pending' | 'awaiting_delivery' | 'unchecked' (keyed check)."""
+        if d in self.awaiting:
+            return "awaiting_delivery"
+        v = self.keyed.get(d)
+        if v in ("pass", "fail"):
+            return v
+        return "pending" if (v == "abort" or d in self.pending) else "unchecked"
+
+    def tick(self):
+        """Periodic work: deliver due bundles, re-check records waiting for their bundle, request
+        resends, attribute non-delivery after the window, retry pending keyed checks and record
+        timeouts. Returns the records whose keyed check was retried."""
+        now = self.clock()
+        self._pump()
+        ready = []
+        for d, st in list(self.awaiting.items()):
+            self.sync(d)
+            waiting = []
+            for nd in self.nodes:
+                if nd.online and not nd.colluding and nd.checked.get(d) == AWAIT:
+                    if nd.write_check(d) == AWAIT:
+                        waiting.append(nd)
+            if not waiting:
+                del self.awaiting[d]
+                self.events.append((now, "delivered", d, st["requests"]))
+                if self.selected(d) or st.get("read"):
+                    ready.append(d)
+            elif now >= st["first"] + self.delivery["grace_s"]:
+                for nd in waiting:
+                    nd.checked[d] = NC_UNDELIVERED
+                    nd._wc_vote(d, NC_UNDELIVERED, True)
+                del self.awaiting[d]
+                self.events.append((now, "undelivered", d, st["requests"]))
+            elif now >= st["next"]:
+                if self.redeliver is not None:
+                    self.redeliver(d, [nd.idx for nd in waiting])
+                st["requests"] += 1
+                st["next"] = now + self.delivery["retry_s"]
+        retry = [d for d, p in self.pending.items()
+                 if not p["timed_out"] and now >= p["next"] and p["attempts"] < self.policy["max_attempts"]]
+        for d, p in self.pending.items():
+            if not p["timed_out"] and now >= p["first"] + self.policy["deadline_s"]:
+                p["timed_out"] = True                     # keep pending; record the event on-chain
+                self.events.append((now, "timeout", d, p["attempts"]))
+                for nd in self.nodes:
+                    if not nd.colluding and nd.online:
+                        nd.dep.c.tx(nd.acct, "reportCheckTimeout", d)
+        todo = [d for d in ready + retry if d in self.pending or self.keyed.get(d) is None]
+        if todo and self.keyed_enabled:
+            self.keyed_check(todo)
+        return todo
 
     # ---- risk-based audit sampling ------------------------------------------------------------
     def beacon(self, data_id):
@@ -469,13 +625,16 @@ class KeyReleaseService:
         for d in data_ids:
             self.write_check(d)
         sel = [d for d in data_ids if self.selected(d)]
-        verdicts = self.keyed_check(sel) if (sel and self.keyed_enabled) else {}
+        verdicts = self.keyed_check([d for d in sel if d not in self.awaiting]) \
+            if (sel and self.keyed_enabled) else {}
         return sel, verdicts
 
     # ---- share delivery ----------------------------------------------------------------------
     def sync(self, data_id):
         """A node without the bundle gets it from a peer that has it (a colluding node refuses);
         complaints about bad entries are then verified by every other node."""
+        if not self.features["delivery"]:
+            return
         have = [nd for nd in self.nodes if data_id in nd.bundles and not nd.colluding and nd.online]
         for nd in self.nodes:
             if data_id not in nd.bundles and have and nd.online:
@@ -488,20 +647,40 @@ class KeyReleaseService:
                         other.verify_complaint(data_id, nd.idx, nd.complaints[data_id], nd.enc.P)
 
     def write_check(self, data_id, vote=True):
-        """Every node checks the newly anchored record; returns the reasons found."""
+        """Every node checks the newly anchored record; returns the reasons found. A record whose
+        bundle has not reached an honest node waits (AWAIT) for the delivery window."""
+        self._pump()
         self.sync(data_id)
-        return [nd.write_check(data_id, vote) for nd in self.nodes if nd.online]
+        res = [nd.write_check(data_id, vote) for nd in self.nodes if nd.online]
+        if any(nd.online and not nd.colluding and nd.checked.get(data_id) == AWAIT for nd in self.nodes):
+            now = self.clock()
+            self.awaiting.setdefault(data_id, {"first": now, "next": now + self.delivery["retry_s"], "requests": 0})
+        return res
 
     def deposit(self, data_id, vc, bundle, recipients=None):
         """The gateway hands the delivery bundle to the nodes (all of them unless `recipients`
-        says otherwise); each node takes and checks its own entry."""
+        says otherwise); each node takes and checks its own entry. With a network model
+        (self.net) a bundle can arrive late or be lost."""
         rec = self.nodes if recipients is None else recipients
-        oks = [nd.receive(data_id, vc, bundle) for nd in rec]
+        oks = []
+        for nd in rec:
+            delay = self.net(nd) if self.net else 0.0
+            if delay is None:
+                oks.append(None)                              # lost in transit
+            elif delay <= 0:
+                oks.append(nd.receive(data_id, vc, bundle))
+            else:
+                self.mailbox.append((self.clock() + delay, nd, data_id, vc, bundle))
+                oks.append(None)
         self.sync(data_id)
         return oks
 
     def release(self, data_id, user, user_pub, tx_hash, phe_values=None):
-        """Contacts nodes until t have answered (each verifies the grant itself)."""
+        """Contacts nodes until t have answered (each verifies the grant itself). A read of a record
+        whose keyed check is pending (aborted earlier) triggers one more attempt first."""
+        if self.keyed_enabled and self.keyed.get(data_id) == "abort" and \
+                not self.pending.get(data_id, {}).get("timed_out", False):
+            self.keyed_check([data_id], on_read=True)
         got = []
         for node in self.nodes:
             r = node.release(data_id, user, user_pub, tx_hash, phe_values)
@@ -539,6 +718,10 @@ class Gateway:
         self.phe_pub = phe_pub
         self.mask_master = os.urandom(32)
         self.dealings = {}                                 # data_id -> (vc, delivery bundle), until deposited
+        self.sent = {}                                     # data_id -> (vc, bundle, withheld nodes), for resends
+        self.alt_bundles = {}                              # test hook: data_id -> (other bundle, its recipients)
+        if hasattr(krs, "gateways"):
+            krs.gateways.append(self)
         self.mask_epoch_s = 86400          # masking key rotates daily: tokens link only within one epoch
         self.sql, self.ipfs = sql, ipfs
         self.ipfs_threshold = ipfs_threshold
@@ -564,7 +747,7 @@ class Gateway:
     # ---- Protection
     def protect(self, r: edge.Record, C: int, E: int, header_override=None, encrypt_as=None,
                 store_plaintext=False, disguise=False, commit_other_key=False, inconsistent=False,
-                garble_share=()):
+                garble_share=(), binary_plaintext=False, substitute=False, bundle_to=None, bad_share=()):
         """header_override / encrypt_as / store_plaintext are used only by the
         non-conformance experiments to emulate a misbehaving gateway."""
         prof = edge.PROFILES[r.dtype]
@@ -585,7 +768,25 @@ class Gateway:
             for f in prof["phe"]:
                 phe[f] = format(self.phe_pub.encrypt(cm.fp_encode(payload.pop(f))), "x")
         header["masked"] = masked
+        if substitute:                       # fabricated readings, honestly encrypted (out of scope)
+            payload = {k: (0 if isinstance(v, bool) else 0.0) if isinstance(v, (int, float)) else v
+                       for k, v in payload.items()}
         body = canon(payload) + (b"\x00" + r.blob if r.blob else b"")
+        if binary_plaintext:
+            # The device's raw binary frames (sync word, sequence, timestamp, float32 readings,
+            # CRC-32), eight samples per record, stored as the "ciphertext" with a correct nonce
+            # length: mostly non-printable bytes, so the keyless plaintext test does not see it.
+            import struct
+            import zlib
+            nums = [float(v) for v in r.payload.values() if isinstance(v, (int, float))]
+            frames = b""
+            for k in range(8):
+                f = b"\xa5\x5a" + struct.pack("<HQ", k, int(r.ts * 1000) + 1000 * k) + \
+                    b"".join(struct.pack("<f", v * (1 + 0.01 * k)) for v in nums)
+                frames += f + struct.pack("<I", zlib.crc32(f))
+            body = frames + (r.blob or b"")
+            store_plaintext = True
+            disguise = True
         mode = E if encrypt_as is None else encrypt_as
         dek, nonce = None, b""
         if E != cm.NONE:
@@ -596,8 +797,13 @@ class Gateway:
             vc, shares = vss.deal(vss.new_key() if commit_other_key else k)
             if inconsistent:                 # shares of a key other than the committed one
                 shares = vss.deal(vss.new_key())[1]
+            if bad_share:                    # well-formed entry, but the share is off the committed line
+                shares = [(i, (y + 1) % vss.N, z) if i in bad_share else (i, y, z) for i, y, z in shares]
             bundle = sd.make_bundle([nd.enc.P for nd in self.krs.nodes], r.data_id, vc, shares, garble_share)
             self.dealings[r.data_id] = (vc, bundle)
+            if bundle_to is not None:        # a second, different bundle for some nodes (test hook)
+                other = sd.make_bundle([nd.enc.P for nd in self.krs.nodes], r.data_id, vc, shares, (1, 2, 3))
+                self.alt_bundles[r.data_id] = (other, set(bundle_to))
             header["vc"] = vc.hex()
             header["dh"] = sha256(bundle).hex()     # binds the delivery bundle to the anchored record
         if header_override:
@@ -605,6 +811,8 @@ class Gateway:
         aad = sha256(canon(header))          # the header is bound as associated data through its hash
         if E == cm.NONE or store_plaintext:
             ct = body
+            if disguise and E != cm.NONE:    # correct nonce length for the declared cipher
+                nonce = os.urandom(16 if E == cm.ASCON else 12)
         elif mode == cm.ASCON:
             nonce = os.urandom(16)
             ct = cm.ascon_encrypt(dek[:16], nonce, aad, body)
@@ -637,10 +845,30 @@ class Gateway:
 
     def deposit(self, data_id, withhold=()):
         """Hand the delivery bundle to the KRS nodes. `withhold` lists node indices the gateway
-        does not deliver to (test hook)."""
+        does not deliver to, now or on request (test hook). The bundle is kept for resends."""
         vc, bundle = self.dealings.pop(data_id)
+        self.sent[data_id] = (vc, bundle, set(withhold))
+        if data_id in self.alt_bundles:          # misbehaving gateway: some nodes get another bundle
+            other, to = self.alt_bundles[data_id]
+            self.krs.deposit(data_id, vc, other, [nd for nd in self.krs.nodes if nd.idx in to])
+            withhold = set(withhold) | to
+            self.sent[data_id] = (vc, bundle, withhold)
         rec = [nd for nd in self.krs.nodes if nd.idx not in withhold]
         return self.krs.deposit(data_id, vc, bundle, rec)
+
+    def resend(self, data_id, node_idx):
+        """A node asks for its bundle again (delivery window); an honest gateway resends it."""
+        if data_id not in self.sent:
+            return
+        vc, bundle, withhold = self.sent[data_id]
+        if data_id in self.alt_bundles:          # the misbehaving gateway resends the other bundle
+            other, to = self.alt_bundles[data_id]
+            rec = [nd for nd in self.krs.nodes if nd.idx in node_idx and nd.idx in to]
+            if rec:
+                self.krs.deposit(data_id, vc, other, rec)
+        rec = [nd for nd in self.krs.nodes if nd.idx in node_idx and nd.idx not in withhold]
+        if rec:
+            self.krs.deposit(data_id, vc, bundle, rec)
 
     def ingest(self, r: edge.Record, override=None, deposit_key=None, withhold=(), **misbehave):
         """Full write path. `override=(C, E)` and `misbehave` emulate a malicious gateway."""
@@ -691,6 +919,8 @@ class Client:
         good, faulty = [], []
 
         def take(p):
+            if "share" not in p:                 # the node holds no share for this record
+                return
             sh = self._share_of(p, data_id)
             if vss.verify_share(vc, *sh):
                 good.append(sh)
@@ -744,7 +974,8 @@ class Client:
             parts = tm.run("key_release", self.krs.release, data_id, self.acct, self.pub, rc["transactionHash"],
                            env["phe"] or None)
             if parts is None:
-                return "KEY_REFUSED", None, tm.t, gas
+                st = self.krs.status(data_id) if hasattr(self.krs, "status") else "unchecked"
+                return ("KEY_PENDING" if st in ("pending", "awaiting_delivery") else "KEY_REFUSED"), None, tm.t, gas
 
             try:
                 vc = bytes.fromhex(h["vc"])

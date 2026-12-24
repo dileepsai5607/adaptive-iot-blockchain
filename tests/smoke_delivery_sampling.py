@@ -52,7 +52,7 @@ krs.write_check(r.data_id)
 import conformance_mpc as cmpc  # noqa: E402
 orig = krs.nodes[2]._share
 krs.nodes[2]._share = lambda d: (lambda s: (s[0], (s[1] + 1), s[2]))(orig(d))
-v = krs.keyed_check([r.data_id])
+v = krs.keyed_check([r.data_id])  # aborts: stays pending
 krs.nodes[2]._share = orig
 print("abort verdict", v, "abortReports", int.from_bytes(dep.c.view("abortReports", r.data_id)[0], "big"))
 # sampling: 10% uniform -> realized rate

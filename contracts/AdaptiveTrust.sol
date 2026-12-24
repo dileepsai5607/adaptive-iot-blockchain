@@ -49,7 +49,8 @@ contract AdaptiveTrust {
     mapping(bytes32 => uint8) public ncVotes;
     mapping(bytes32 => mapping(address => bool)) public ncVoted;
     mapping(bytes32 => mapping(uint8 => uint8)) public ncVotesFor;   // dataId => reason => votes
-    mapping(bytes32 => mapping(address => bool)) public abortReported;
+    mapping(bytes32 => mapping(address => uint32)) public abortReported;   // last attempt reported
+    mapping(bytes32 => mapping(address => bool)) public timeoutReported;
     mapping(bytes32 => uint8) public abortReports;
 
     event PolicyUpdated(uint32 version);
@@ -62,7 +63,8 @@ contract AdaptiveTrust {
     event NonConformanceReported(bytes32 indexed dataId, address indexed reporter, uint8 reason);
     event NonConformanceVote(bytes32 indexed dataId, address indexed krsNode, uint8 reason);
     event RecordFlagged(bytes32 indexed dataId, uint8 reason);
-    event KeyedCheckAborted(bytes32 indexed dataId, address indexed krsNode);
+    event KeyedCheckAborted(bytes32 indexed dataId, address indexed krsNode, uint32 attempt);
+    event KeyedCheckTimedOut(bytes32 indexed dataId, address indexed krsNode);
 
     // Rejection reasons
     uint8 constant R_UNKNOWN_DEVICE = 1;
@@ -125,15 +127,26 @@ contract AdaptiveTrust {
         }
     }
 
-    /// @notice A KRS node records that the keyed (three-party) check of a record aborted, so that
-    ///         records left to the read-time check, and the node set responsible, are visible on-chain.
-    function reportCheckAbort(bytes32 dataId) external {
+    /// @notice A KRS node records that an attempt of the keyed (three-party) check of a record
+    ///         aborted. The record stays pending (no key is released) and the check is retried, so
+    ///         repeated disruption by one node triplet is visible on-chain, attempt by attempt.
+    function reportCheckAbort(bytes32 dataId, uint32 attempt) external {
         require(krsNodes[msg.sender], "krs");
         require(records[dataId].exists, "record");
-        if (abortReported[dataId][msg.sender]) return;
-        abortReported[dataId][msg.sender] = true;
+        if (abortReported[dataId][msg.sender] >= attempt) return;
+        abortReported[dataId][msg.sender] = attempt;
         abortReports[dataId] += 1;
-        emit KeyedCheckAborted(dataId, msg.sender);
+        emit KeyedCheckAborted(dataId, msg.sender, attempt);
+    }
+
+    /// @notice A KRS node records that a record's keyed check did not pass within the deadline.
+    ///         The record stays pending; the event lets the controller replace the node triplet.
+    function reportCheckTimeout(bytes32 dataId) external {
+        require(krsNodes[msg.sender], "krs");
+        require(records[dataId].exists, "record");
+        if (timeoutReported[dataId][msg.sender]) return;
+        timeoutReported[dataId][msg.sender] = true;
+        emit KeyedCheckTimedOut(dataId, msg.sender);
     }
     function _bump() internal { policyVersion += 1; emit PolicyUpdated(policyVersion); }
 

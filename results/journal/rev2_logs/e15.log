@@ -1,0 +1,12 @@
+{"n": 2000, "false_positives_keyless": 0, "false_positives_keyed": 0, "keyed_checked": 1476, "modes": {"None": 524, "AES-GCM": 414, "ASCON-128": 304, "AES+Mask": 557, "AES+PHE": 201}, "keyless_ms_per_node": {"mean": 0.9841965754989511, "median": 0.9029844999683215, "p95": 1.9861706667446317}, "keyed": {"gcm": {"records": 1172, "batches": 8, "ms_per_record": 49.94331825938567, "KB_per_record": 5372.054351535837, "rounds_per_batch": 18034.875}, "ascon": {"records": 304, "batches": 2, "ms_per_record": 3.1008651315789475, "KB_per_record": 304.8934210526316, "rounds_per_batch": 1296}}}
+plaintext_under_AES_claim {'keyless_at_write': 1.0, 'keyed_at_write': 0.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+header_mismatch {'keyless_at_write': 1.0, 'keyed_at_write': 0.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+wrong_cipher_under_claim {'keyless_at_write': 1.0, 'keyed_at_write': 0.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+wrong_cipher_disguised_framing {'keyless_at_write': 0.0, 'keyed_at_write': 1.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+wrong_key_deposited {'keyless_at_write': 1.0, 'keyed_at_write': 0.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+other_key_committed {'keyless_at_write': 0.0, 'keyed_at_write': 1.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+bundle_withheld_from_one_node_other_key {'keyless_at_write': 0.0, 'keyed_at_write': 1.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+garbled_share_entry {'keyless_at_write': 1.0, 'keyed_at_write': 0.0, 'flagged_at_write': 1.0, 'caught_on_read': 0.0, 'flagged_total': 1.0, 'denied_after': 1.0}
+early read plaintext_under_AES_claim {'trials': 25, 'no_key_released': 1.0, 'quarantined': 1.0}
+early read wrong_cipher_disguised_framing {'trials': 25, 'no_key_released': 1.0, 'quarantined': 1.0}
+early read other_key_committed {'trials': 25, 'no_key_released': 1.0, 'quarantined': 1.0}
