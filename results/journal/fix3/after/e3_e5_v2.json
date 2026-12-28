@@ -1,0 +1,175 @@
+{
+ "deploy_gas": 1526770,
+ "krs_overhead_threshold": {
+  "ASCON-128": {
+   "key_release": {
+    "n": 60,
+    "mean": 415.38257636664565,
+    "median": 264.04238550003356,
+    "p95": 291.26666499996645
+   },
+   "key_combine": {
+    "n": 60,
+    "mean": 0.6038468666588415,
+    "median": 0.57723099996565,
+    "p95": 0.8419360001425957
+   },
+   "decrypt": {
+    "n": 60,
+    "mean": 0.08725336665520445,
+    "median": 0.08160149991454091,
+    "p95": 0.11843200013572641
+   }
+  },
+  "AES-GCM": {
+   "key_release": {
+    "n": 60,
+    "mean": 2155.3087822833354,
+    "median": 229.16343199995026,
+    "p95": 9248.951596000097
+   },
+   "key_combine": {
+    "n": 60,
+    "mean": 0.5994965666786811,
+    "median": 0.5669910000278833,
+    "p95": 0.8403070000895241
+   },
+   "decrypt": {
+    "n": 60,
+    "mean": 0.08785161665324874,
+    "median": 0.059059499903924007,
+    "p95": 0.18192099992120347
+   }
+  },
+  "AES+PHE": {
+   "key_release": {
+    "n": 60,
+    "mean": 333.1878159666682,
+    "median": 327.32209150003655,
+    "p95": 419.4624209999347
+   },
+   "key_combine": {
+    "n": 60,
+    "mean": 0.6766514000446477,
+    "median": 0.6807444999594736,
+    "p95": 0.7439050000357383
+   },
+   "decrypt": {
+    "n": 60,
+    "mean": 4.731799800007745,
+    "median": 4.700015999787865,
+    "p95": 4.887651000444748
+   }
+  }
+ },
+ "e5_security": {
+  "A2_unregistered": 1.0,
+  "A2_nurse_wrong_role": 1.0,
+  "A2_analyst_icu": 1.0,
+  "control_doctor_ok": 1.0,
+  "A4_replayed_grant": 1.0,
+  "A4_stolen_grant": 1.0,
+  "KRS_single_share_useless": 1.0,
+  "KRS_one_node_offline_served_if_checked": 1.0,
+  "KRS_one_node_offline_unchecked_pending": 1.0,
+  "KRS_one_node_offline_checked_unchecked_counts": [
+   28,
+   22
+  ],
+  "KRS_two_nodes_offline_no_key": 1.0,
+  "A1_ciphertext_bitflip": 1.0,
+  "A1_metadata_edit": 1.0,
+  "A1_open_data_edit": 1.0,
+  "A1_index_substitution": 1.0,
+  "A1_forged_ipfs_object": 1.0,
+  "A3_icu_as_low_none": 1.0,
+  "A3_icu_high_with_mask": 1.0,
+  "A3_meter_as_low_ascon": 1.0,
+  "A3_duplicate_id": 1.0,
+  "A3_unknown_device": 1.0,
+  "A3_non_gateway_reverted": 1.0,
+  "nonconformance": {
+   "A3_plaintext_under_AES_claim": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_header_mismatch": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_wrong_cipher_under_claim": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_wrong_key_deposited": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   },
+   "A3_other_key_committed": {
+    "detected": 1.0,
+    "flagged": 1.0,
+    "denied_after": 1.0
+   }
+  }
+ },
+ "e3_gas": {
+  "deploy_AdaptiveTrust": 1526770,
+  "admin_setEdgeNode": 46378,
+  "admin_setKrsNode": 46420,
+  "admin_setKrsThreshold": 45821,
+  "admin_setMinClass": 31198,
+  "admin_setAllowedModes": 50767,
+  "admin_setRoleCanRead": 46726,
+  "admin_registerDevice": 68995,
+  "admin_registerUser": 46390,
+  "logDecision_accepted": {
+   "n": 1500,
+   "mean": 131712.048,
+   "median": 131713.0,
+   "p95": 131725
+  },
+  "logDecision_rejected": {
+   "n": 100,
+   "mean": 30479.48,
+   "median": 30482.0,
+   "p95": 30494
+  },
+  "requestAccess_granted": 42866,
+  "requestAccess_denied": 25965,
+  "reportTamper": 28666,
+  "reportNonConformance": 28318,
+  "voteNonConformance_first": 98397,
+  "voteNonConformance_flagging": 68737,
+  "deploy_BareAnchor": 275500,
+  "deploy_AnchorACL": 456967,
+  "deploy_NaiveTrust": 676465,
+  "baseline_bare_anchor": {
+   "n": 300,
+   "mean": 93541.64,
+   "median": 93547.0,
+   "p95": 93547
+  },
+  "baseline_acl_anchor": {
+   "n": 300,
+   "mean": 116263.04,
+   "median": 116268.0,
+   "p95": 116268
+  },
+  "baseline_acl_requestAccess": {
+   "n": 35,
+   "mean": 38220.857142857145,
+   "median": 37734,
+   "p95": 37734
+  },
+  "baseline_naive_two_tx": {
+   "n": 300,
+   "mean": 191661.8,
+   "median": 191683.0,
+   "p95": 191695
+  }
+ }
+}

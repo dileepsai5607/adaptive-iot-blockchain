@@ -1,0 +1,5 @@
+constrained AES-GCM {'n': 457, 'analyse': 0.004, 'protect': 0.622, 'store_hash': 0.071, 'total': 0.697, 'bytes': 19076.155, 'total_p95': 1.542}
+constrained ASCON-128 {'n': 304, 'analyse': 0.003, 'protect': 0.517, 'store_hash': 0.011, 'total': 0.531, 'bytes': 522.457, 'total_p95': 0.533}
+constrained AES+Mask {'n': 541, 'analyse': 0.004, 'protect': 0.499, 'store_hash': 0.012, 'total': 0.515, 'bytes': 591.309, 'total_p95': 0.55}
+constrained None {'n': 499, 'analyse': 0.003, 'protect': 0.021, 'store_hash': 0.007, 'total': 0.032, 'bytes': 259.497, 'total_p95': 0.048}
+constrained AES+PHE {'n': 199, 'analyse': 0.003, 'protect': 33.005, 'store_hash': 0.035, 'total': 33.044, 'bytes': 3579.749, 'total_p95': 33.257}

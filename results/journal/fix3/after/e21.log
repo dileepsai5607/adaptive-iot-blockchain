@@ -1,0 +1,5 @@
+{"records": 300, "keyless_flags": 0, "keyed_checked": 242, "keyed_not_pass": 0, "nodes_agree": true, "keyless_ms_per_record_all_nodes": 3.8542064533332145, "keyed_batches": [{"family": "gcm", "n": 151, "time_s": 0.635378, "MB": 58.1336, "rounds": 1578}, {"family": "gcm", "n": 19, "time_s": 0.141369, "MB": 8.36723, "rounds": 619}, {"family": "gcm", "n": 9, "time_s": 3.02999, "MB": 305.091, "rounds": 7674}, {"family": "gcm", "n": 15, "time_s": 6.30881, "MB": 605.026, "rounds": 14799}, {"family": "gcm", "n": 13, "time_s": 10.4201, "MB": 1204.58, "rounds": 29042}, {"family": "ascon", "n": 35, "time_s": 0.214935, "MB": 18.5494, "rounds": 772}], "reads_ok": 100, "reads": 100, "read_release_ms_median": 3.3966375000318294}
+other_key_committed {'trials': 50, 'flagged_at_write': 1.0, 'served': 0.0}
+wrong_cipher_disguised_framing {'trials': 50, 'flagged_at_write': 1.0, 'served': 0.0}
+wrong_key_deposited {'trials': 50, 'flagged_at_write': 1.0, 'served': 0.0}
+bundle_withheld_from_one_node_other_key {'trials': 50, 'flagged_at_write': 1.0, 'served': 0.0}

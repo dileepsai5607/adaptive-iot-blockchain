@@ -82,7 +82,7 @@ def main():
     for k, r in enumerate([pool.pop() for _ in range(TRIALS)]):
         assert gw.ingest(r)["accepted"]
         entry = sd.entries(colluder.bundles[r.data_id])[colluder.idx - 1]
-        ev = sd.complaint(colluder.enc, entry)
+        ev = sd.complaint(colluder.enc, entry, r.data_id, colluder.dealt[r.data_id][0], colluder.idx)
         if k % 2:
             ev = dict(ev, S=krs.nodes[2].enc.P.format(compressed=True))      # forged secret
         framed += any(nd.verify_complaint(r.data_id, colluder.idx, ev, colluder.enc.P) for nd in krs.nodes[1:])

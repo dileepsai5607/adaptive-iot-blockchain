@@ -50,12 +50,17 @@ def _bucket(n, lo=8):
 def _compile(name, *args):
     key = (name,) + tuple(args)
     prog = "-".join([name] + [str(a) for a in args])
+    src = os.path.join(ROOT, "mpc", name + ".mpc")
+    dst = os.path.join(MPSPDZ, "Programs", "Source", name + ".mpc")
+    changed = not os.path.exists(dst) or open(src).read() != open(dst).read()
+    if changed:                      # the circuit source changed: compiled programs are stale
+        with open(dst, "w") as f:
+            f.write(open(src).read())
+        for fn in os.listdir(os.path.join(MPSPDZ, "Programs", "Bytecode")):
+            if fn.startswith(name + "-"):
+                os.remove(os.path.join(MPSPDZ, "Programs", "Bytecode", fn))
+        _compiled.difference_update({k for k in _compiled if k[0] == name})
     if key not in _compiled and not os.path.exists(os.path.join(MPSPDZ, "Programs", "Bytecode", prog + "-0.bc")):
-        src = os.path.join(ROOT, "mpc", name + ".mpc")
-        dst = os.path.join(MPSPDZ, "Programs", "Source", name + ".mpc")
-        if not os.path.exists(dst) or open(src).read() != open(dst).read():
-            with open(dst, "w") as f:
-                f.write(open(src).read())
         subprocess.run(["./compile.py", "-B", "64", name, *[str(a) for a in args]], cwd=MPSPDZ, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     _compiled.add(key)

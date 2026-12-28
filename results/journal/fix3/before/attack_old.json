@@ -1,0 +1,28 @@
+{
+ "code_has_entry_proof": false,
+ "trials": 100,
+ "a_copy_E_garbage_ct": {
+  "trials": 100,
+  "share_leaked": 1.0,
+  "key_recovered": 1.0,
+  "honest_record_decrypted": 1.0,
+  "complaint_secrets_published": 800,
+  "attack_record_quarantined": 100
+ },
+ "b_same_id_E_proof_changed_ct": {
+  "trials": 100,
+  "share_leaked": 1.0,
+  "key_recovered": 1.0,
+  "honest_record_decrypted": 1.0,
+  "complaint_secrets_published": 400,
+  "attack_record_quarantined": 0
+ },
+ "c_replay_entry_other_id": {
+  "trials": 100,
+  "share_leaked": 1.0,
+  "key_recovered": 1.0,
+  "honest_record_decrypted": 1.0,
+  "complaint_secrets_published": 800,
+  "attack_record_quarantined": 100
+ }
+}

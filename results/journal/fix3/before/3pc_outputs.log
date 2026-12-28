@@ -1,0 +1,16 @@
+gcm_full correct {"verdicts": ["pass"], "ok": [1], "v_revealed": [1], "time_s": 0.102018, "MB": 5.40269, "rounds": 558}
+gcm_full wrong_key {"verdicts": ["fail"], "ok": [1], "v_revealed": [0], "time_s": 0.104689, "MB": 5.40269, "rounds": 558}
+gcm_full modified_ct {"verdicts": ["fail"], "ok": [1], "v_revealed": [0], "time_s": 0.107495, "MB": 5.40269, "rounds": 558}
+gcm_full wrong_share {"verdicts": ["abort"], "ok": [0], "v_revealed": [1], "time_s": 0.107846, "MB": 5.40269, "rounds": 558}
+ascon_loop correct {"verdicts": ["pass"], "ok": [1], "v_revealed": [1], "time_s": 0.116687, "MB": 7.01528, "rounds": 579}
+ascon_loop wrong_key {"verdicts": ["fail"], "ok": [1], "v_revealed": [0], "time_s": 0.120405, "MB": 7.01528, "rounds": 579}
+ascon_loop modified_ct {"verdicts": ["fail"], "ok": [1], "v_revealed": [0], "time_s": 0.126199, "MB": 7.01528, "rounds": 579}
+ascon_loop wrong_share {"verdicts": ["abort"], "ok": [0], "v_revealed": [1], "time_s": 0.119844, "MB": 7.01528, "rounds": 579}
+gcm_opt correct {"verdicts": ["pass"], "ok": [1], "H_M_revealed_nonzero": [true], "time_s": 0.0654025, "MB": 1.99847, "rounds": 464}
+gcm_opt wrong_key {"verdicts": ["fail"], "ok": [1], "H_M_revealed_nonzero": [true], "time_s": 0.0677124, "MB": 1.99847, "rounds": 464}
+gcm_opt modified_ct {"verdicts": ["fail"], "ok": [1], "H_M_revealed_nonzero": [true], "time_s": 0.0649183, "MB": 1.99847, "rounds": 464}
+gcm_opt wrong_share {"verdicts": ["abort"], "ok": [0], "H_M_revealed_nonzero": [true], "time_s": 0.0615099, "MB": 1.99847, "rounds": 464}
+ascon_var correct {"verdicts": ["pass"], "ok": [1], "v_revealed": [1], "time_s": 0.107472, "MB": 6.85466, "rounds": 536}
+ascon_var wrong_key {"verdicts": ["fail"], "ok": [1], "v_revealed": [0], "time_s": 0.102332, "MB": 6.85466, "rounds": 536}
+ascon_var modified_ct {"verdicts": ["fail"], "ok": [1], "v_revealed": [0], "time_s": 0.127733, "MB": 6.85466, "rounds": 536}
+ascon_var wrong_share {"verdicts": ["abort"], "ok": [0], "v_revealed": [1], "time_s": 0.120387, "MB": 6.85466, "rounds": 536}

@@ -8,7 +8,7 @@
 #     something other than its share makes the check fail (abort, no accusation of the gateway);
 #   - reconstructs K = 2*y1 - y2 (mod n) inside the computation;
 #   - computes Hk = AES_K(0^128) (the GHASH key) and M = AES_K(J0), J0 = IV || 0^31 || 1;
-#   - reveals only (consistent, Hk, M). With per-record keys, Hk and M reveal nothing usable
+#   - reveals only (consistent, Hk AND consistent, M AND consistent). With per-record keys, Hk and M reveal nothing usable
 #     about K or the plaintext: the keystream blocks AES_K(inc32^j(J0)), j >= 1, stay secret.
 # The nodes then compute GHASH over the public AAD and ciphertext and compare the tag.
 # The IV is public; players 0 and 2 both input it and the computation checks they agree.
@@ -116,6 +116,9 @@ j0 = sbitvec.from_vec([ONES] + [ZERO] * 31 + iv_a)      # J0 = IV || 0^31 || 1 (
 hk = aes(key_vec, zero_blk)
 m = aes(key_vec, j0)
 
+# Reveal H and M only when the inputs are consistent: an aborted execution reveals zeros.
+hk = sbitvec.from_vec([b & consistent for b in hk.v])
+m = sbitvec.from_vec([b & consistent for b in m.v])
 ok = sbitvec.from_vec([consistent]).elements()
 hk_e, m_e = hk.elements(), m.elements()
 for i in range(N):

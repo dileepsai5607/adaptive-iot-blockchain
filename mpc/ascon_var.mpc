@@ -164,6 +164,8 @@ s = s_last
 s[2] = xor(s[2], k0); s[3] = xor(s[3], k1)
 s = perm(s, 12)
 valid = all_equal(xor(s[3], k0) + xor(s[4], k1), tag[0] + tag[1])
+# Reveal ok and (v AND ok) only: an aborted execution reveals nothing about the tag.
+valid = valid & consistent
 
 okv = sbitvec.from_vec([consistent]).elements()
 tv = sbitvec.from_vec([valid]).elements()

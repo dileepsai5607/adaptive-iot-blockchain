@@ -197,7 +197,7 @@ class KRSNode:
             self.vault[data_id] = (self.idx, n + AESGCM(self.master).encrypt(
                 n, y.to_bytes(32, "big") + z.to_bytes(32, "big"), data_id))
             return True
-        ev = sd.complaint(self.enc, entry)
+        ev = sd.complaint(self.enc, entry, data_id, vc, self.idx)   # None if the entry fails the public check
         if ev is not None:
             self.complaints[data_id] = ev
         return False

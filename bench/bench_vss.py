@@ -20,7 +20,7 @@ for _ in range(N):
     yz, _ = sd.open_entry(keys[0], e, did, c, 1); t3 = time.perf_counter()
     ok = vss.verify_share(c, 1, *yz); t4 = time.perf_counter()
     K, r0 = vss.reconstruct(sh[:2]); t5 = time.perf_counter()
-    ev = sd.complaint(keys[0], e); t6 = time.perf_counter()
+    ev = sd.complaint(keys[0], e, did, c, 1); t6 = time.perf_counter()
     held = sd.complaint_holds(keys[0].P, e, ev, did, c, 1); t7 = time.perf_counter()
     assert ok and K == k and not held
     for name, dt in zip(res, [t1 - t0, t2 - t1, t3 - t2, t4 - t3, t5 - t4, t6 - t5, t7 - t6]):

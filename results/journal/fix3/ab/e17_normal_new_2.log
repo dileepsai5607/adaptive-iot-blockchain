@@ -1,0 +1,5 @@
+normal_new_2 AES-GCM {'n': 457, 'analyse': 0.004, 'protect': 0.761, 'store_hash': 0.033, 'total': 0.799, 'bytes': 19076.155, 'total_p95': 1.25}
+normal_new_2 ASCON-128 {'n': 304, 'analyse': 0.004, 'protect': 0.684, 'store_hash': 0.013, 'total': 0.701, 'bytes': 522.457, 'total_p95': 1.063}
+normal_new_2 AES+Mask {'n': 541, 'analyse': 0.005, 'protect': 0.694, 'store_hash': 0.013, 'total': 0.712, 'bytes': 591.309, 'total_p95': 1.007}
+normal_new_2 None {'n': 499, 'analyse': 0.006, 'protect': 0.024, 'store_hash': 0.008, 'total': 0.038, 'bytes': 259.497, 'total_p95': 0.061}
+normal_new_2 AES+PHE {'n': 199, 'analyse': 0.004, 'protect': 27.919, 'store_hash': 0.035, 'total': 27.959, 'bytes': 3579.844, 'total_p95': 30.407}

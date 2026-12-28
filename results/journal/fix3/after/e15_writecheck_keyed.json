@@ -1,0 +1,626 @@
+{
+ "mpc_protocol": "malicious-rep-bin",
+ "honest": {
+  "n": 2000,
+  "false_positives_keyless": 0,
+  "false_positives_keyed": 0,
+  "keyed_checked": 1476,
+  "modes": {
+   "None": 524,
+   "AES-GCM": 414,
+   "ASCON-128": 304,
+   "AES+Mask": 557,
+   "AES+PHE": 201
+  },
+  "keyless_ms_per_node": {
+   "mean": 1.3050325240009595,
+   "median": 1.2552306666672546,
+   "p95": 2.369911000035548
+  },
+  "keyed": {
+   "gcm": {
+    "records": 1172,
+    "batches": 8,
+    "ms_per_record": 53.77474914675768,
+    "KB_per_record": 5372.055460750853,
+    "rounds_per_batch": 18035.875
+   },
+   "ascon": {
+    "records": 304,
+    "batches": 2,
+    "ms_per_record": 3.2996907894736847,
+    "KB_per_record": 304.8944078947368,
+    "rounds_per_batch": 1297
+   }
+  }
+ },
+ "attacks": {
+  "plaintext_under_AES_claim": {
+   "keyless_at_write": 1.0,
+   "keyed_at_write": 0.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "header_mismatch": {
+   "keyless_at_write": 1.0,
+   "keyed_at_write": 0.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "wrong_cipher_under_claim": {
+   "keyless_at_write": 1.0,
+   "keyed_at_write": 0.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "wrong_cipher_disguised_framing": {
+   "keyless_at_write": 0.0,
+   "keyed_at_write": 1.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "wrong_key_deposited": {
+   "keyless_at_write": 1.0,
+   "keyed_at_write": 0.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "other_key_committed": {
+   "keyless_at_write": 0.0,
+   "keyed_at_write": 1.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "bundle_withheld_from_one_node_other_key": {
+   "keyless_at_write": 0.0,
+   "keyed_at_write": 1.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  },
+  "garbled_share_entry": {
+   "keyless_at_write": 1.0,
+   "keyed_at_write": 0.0,
+   "flagged_at_write": 1.0,
+   "caught_on_read": 0.0,
+   "flagged_total": 1.0,
+   "denied_after": 1.0
+  }
+ },
+ "read_before_check": {
+  "plaintext_under_AES_claim": {
+   "trials": 25,
+   "no_key_released": 1.0,
+   "quarantined": 1.0
+  },
+  "wrong_cipher_disguised_framing": {
+   "trials": 25,
+   "no_key_released": 1.0,
+   "quarantined": 1.0
+  },
+  "other_key_committed": {
+   "trials": 25,
+   "no_key_released": 1.0,
+   "quarantined": 1.0
+  }
+ },
+ "keyed_all_batches": [
+  {
+   "family": "gcm",
+   "n": 256,
+   "mode": "full",
+   "time_s": 0.735131,
+   "MB": 58.1336,
+   "rounds": 1578
+  },
+  {
+   "family": "gcm",
+   "n": 256,
+   "mode": "full",
+   "time_s": 0.739871,
+   "MB": 58.1336,
+   "rounds": 1578
+  },
+  {
+   "family": "gcm",
+   "n": 256,
+   "mode": "full",
+   "time_s": 0.767005,
+   "MB": 58.1336,
+   "rounds": 1578
+  },
+  {
+   "family": "gcm",
+   "n": 219,
+   "mode": "full",
+   "time_s": 0.77552,
+   "MB": 58.1336,
+   "rounds": 1578
+  },
+  {
+   "family": "gcm",
+   "n": 42,
+   "mode": "full",
+   "time_s": 0.256849,
+   "MB": 14.7906,
+   "rounds": 759
+  },
+  {
+   "family": "gcm",
+   "n": 43,
+   "mode": "full",
+   "time_s": 9.72473,
+   "MB": 872.554,
+   "rounds": 20036
+  },
+  {
+   "family": "gcm",
+   "n": 55,
+   "mode": "full",
+   "time_s": 16.7602,
+   "MB": 1730.32,
+   "rounds": 39313
+  },
+  {
+   "family": "gcm",
+   "n": 45,
+   "mode": "full",
+   "time_s": 33.2647,
+   "MB": 3445.85,
+   "rounds": 77867
+  },
+  {
+   "family": "ascon",
+   "n": 256,
+   "mode": "full",
+   "time_s": 0.772317,
+   "MB": 74.1385,
+   "rounds": 1822
+  },
+  {
+   "family": "ascon",
+   "n": 48,
+   "mode": "full",
+   "time_s": 0.230789,
+   "MB": 18.5494,
+   "rounds": 772
+  },
+  {
+   "family": "gcm",
+   "n": 100,
+   "mode": "full",
+   "time_s": 0.334824,
+   "MB": 29.2382,
+   "rounds": 1032
+  },
+  {
+   "family": "gcm",
+   "n": 100,
+   "mode": "full",
+   "time_s": 0.354089,
+   "MB": 29.2382,
+   "rounds": 1032
+  },
+  {
+   "family": "gcm",
+   "n": 100,
+   "mode": "full",
+   "time_s": 0.32398,
+   "MB": 29.2382,
+   "rounds": 1032
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0954982,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.112476,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0967141,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.103634,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.101888,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0815001,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0830939,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0985596,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0903284,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0886587,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.100905,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.111323,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.115378,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.106281,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.100571,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.089419,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0907408,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.09995,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0987241,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.103807,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0935517,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.100325,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0996184,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.10509,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0986195,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0999845,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.100887,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0919183,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.092051,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0933084,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0996968,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.116947,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0975116,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.111496,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0957251,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.104826,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0963025,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0821271,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0844896,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0878303,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0853891,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.100299,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.091124,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0827302,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0918028,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0809722,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0852489,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.103269,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0817263,
+   "MB": 3.54974,
+   "rounds": 514
+  },
+  {
+   "family": "gcm",
+   "n": 1,
+   "mode": "full",
+   "time_s": 0.0900087,
+   "MB": 3.54974,
+   "rounds": 514
+  }
+ ]
+}

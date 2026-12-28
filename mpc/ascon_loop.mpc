@@ -188,6 +188,8 @@ s = [sl[64 * k:64 * k + 64] for k in range(5)]
 s[2] = xor(s[2], k0); s[3] = xor(s[3], k1)
 s = perm(s, 12)
 valid = all_equal(xor(s[3], k0) + xor(s[4], k1), ta[0] + ta[1])
+# Reveal ok and (v AND ok) only: an aborted execution reveals nothing about the tag.
+valid = valid & consistent
 
 okv = sbitvec.from_vec([consistent]).elements()
 tv = sbitvec.from_vec([valid]).elements()

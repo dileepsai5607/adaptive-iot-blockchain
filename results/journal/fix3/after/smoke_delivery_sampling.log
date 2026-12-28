@@ -1,0 +1,9 @@
+honest                             status=0 keyed=pass read=OK
+withheld_from_node2 (honest)       status=0 keyed=pass read=OK
+withheld_from_node2 + other key    status=1 keyed=fail read=DENIED
+garbled entry node3                status=1 keyed=None read=DENIED
+inconsistent shares (M5)           status=1 keyed=None read=DENIED
+disguised framing (M4)             status=1 keyed=fail read=DENIED
+tamper status 2 (expect 2)
+abort verdict {b'\xc6\xb1\xaa\x12\xa0\x00\x1b\xb3\xc1\xee8\xbb6\xbd\x04O\xe1K\xf0\x08\xc6\xb3\x9b\x14\x0c\x9d62\xf5\xbc\x8e\x94': 'abort'} abortReports 3
+sampled 31 of 300

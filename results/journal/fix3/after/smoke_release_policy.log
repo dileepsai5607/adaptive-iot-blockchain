@@ -1,0 +1,11 @@
+honest: pass OK
+wrong key: fail 1
+abort x2: after anchor pending read: KEY_PENDING {'attempts': 2, 'first': 0.0, 'next': 4.0, 'timed_out': False}
+  after retries: pass read: OK
+  abortReports on chain: 6
+persistent abort: pending timeout events: 1 read: KEY_PENDING
+late bundle (12 s): pass status 0
+  after arrival: pass status 0 read: OK
+lost then resent: pass status 0
+delivered only to colluder: unchecked status 1 read: DENIED
+all release-policy smoke checks passed

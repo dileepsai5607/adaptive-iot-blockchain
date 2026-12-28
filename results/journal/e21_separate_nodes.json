@@ -1,64 +1,64 @@
 {
  "node_pids": [
-  22594,
-  22605,
-  22616
+  1190,
+  1201,
+  1212
  ],
- "coordinator_pid": 22537,
+ "coordinator_pid": 1133,
  "honest": {
   "records": 300,
   "keyless_flags": 0,
   "keyed_checked": 242,
   "keyed_not_pass": 0,
   "nodes_agree": true,
-  "keyless_ms_per_record_all_nodes": 2.603705120000086,
+  "keyless_ms_per_record_all_nodes": 3.8542064533332145,
   "keyed_batches": [
    {
     "family": "gcm",
-    "n": 155,
-    "time_s": 0.499138,
-    "MB": 58.1333,
-    "rounds": 1577
+    "n": 151,
+    "time_s": 0.635378,
+    "MB": 58.1336,
+    "rounds": 1578
    },
    {
     "family": "gcm",
-    "n": 15,
-    "time_s": 0.0976846,
-    "MB": 5.15547,
-    "rounds": 548
+    "n": 19,
+    "time_s": 0.141369,
+    "MB": 8.36723,
+    "rounds": 619
    },
    {
     "family": "gcm",
     "n": 9,
-    "time_s": 3.25008,
-    "MB": 305.09,
-    "rounds": 7673
+    "time_s": 3.02999,
+    "MB": 305.091,
+    "rounds": 7674
    },
    {
     "family": "gcm",
     "n": 15,
-    "time_s": 6.36643,
-    "MB": 605.025,
-    "rounds": 14798
+    "time_s": 6.30881,
+    "MB": 605.026,
+    "rounds": 14799
    },
    {
     "family": "gcm",
     "n": 13,
-    "time_s": 12.3309,
-    "MB": 1204.57,
-    "rounds": 29041
+    "time_s": 10.4201,
+    "MB": 1204.58,
+    "rounds": 29042
    },
    {
     "family": "ascon",
     "n": 35,
-    "time_s": 0.192603,
-    "MB": 18.5493,
-    "rounds": 771
+    "time_s": 0.214935,
+    "MB": 18.5494,
+    "rounds": 772
    }
   ],
   "reads_ok": 100,
   "reads": 100,
-  "read_release_ms_median": 4.354136999609182
+  "read_release_ms_median": 3.3966375000318294
  },
  "attacks": {
   "other_key_committed": {

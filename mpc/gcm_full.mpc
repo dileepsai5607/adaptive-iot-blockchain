@@ -194,6 +194,8 @@ x = load(X_ADDR, 128)
 consistent = consistent & all_zero(load(D_ADDR, 128)) & all_equal(ta, tb)
 tag_calc = [xi ^ mi for xi, mi in zip(x, M)]
 valid = all_equal(tag_calc, block_to_coef(ta[:64], ta[64:]))
+# Reveal ok and (v AND ok) only: an aborted execution reveals nothing about the tag.
+valid = valid & consistent
 
 okv = sbitvec.from_vec([consistent]).elements()
 tv = sbitvec.from_vec([valid]).elements()
